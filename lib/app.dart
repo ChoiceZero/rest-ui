@@ -1,0 +1,84 @@
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import 'app_scope.dart';
+import 'settings/settings.dart';
+import 'setup/setup_screen.dart';
+import 'standby/standby_screen.dart';
+import 'ui/theme.dart';
+
+/// Whether the platform supplied wallpaper-based colours.
+class DynamicColorAvailability extends InheritedWidget {
+  const DynamicColorAvailability({super.key, required this.available, required super.child});
+
+  final bool available;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DynamicColorAvailability>()?.available ?? false;
+
+  @override
+  bool updateShouldNotify(DynamicColorAvailability old) => old.available != available;
+}
+
+class RestApp extends StatefulWidget {
+  const RestApp({super.key});
+
+  @override
+  State<RestApp> createState() => _RestAppState();
+}
+
+class _RestAppState extends State<RestApp> {
+  (Color, UiStyle)? _themeKey;
+  ThemeData? _theme;
+
+  ThemeData _themeFor(Color seed, UiStyle style) {
+    if (_themeKey != (seed, style)) {
+      _themeKey = (seed, style);
+      _theme = buildTheme(
+        scheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
+        style: style,
+      );
+    }
+    return _theme!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = AppScope.of(context).settings;
+    return DynamicColorBuilder(
+      builder: (light, dark) => ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) {
+          final s = settings.value;
+          // Re-seed from the wallpaper primary so every M3 surface role exists.
+          final seed = s.useDynamicColor && dark != null ? dark.primary : Color(s.accentSeed);
+          return DynamicColorAvailability(
+            available: dark != null,
+            child: MaterialApp(
+              title: 'Rest UI',
+              debugShowCheckedModeBanner: false,
+              theme: _themeFor(seed, s.uiStyle),
+              themeMode: ThemeMode.dark,
+              scrollBehavior: const _AllPointersScrollBehavior(),
+              home: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                child: s.setupDone
+                    ? const StandbyScreen(key: ValueKey('standby'))
+                    : const SetupScreen(key: ValueKey('setup')),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Lets mouse and trackpad drag the page views on the web build.
+class _AllPointersScrollBehavior extends MaterialScrollBehavior {
+  const _AllPointersScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+}

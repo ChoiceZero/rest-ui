@@ -1,0 +1,531 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../app_scope.dart';
+import '../burnin/burn_in.dart';
+import '../services/weather.dart';
+import '../ui/surfaces.dart';
+import '../ui/theme.dart';
+import 'settings.dart';
+
+/// Building blocks shared by the setup flow and the settings screen.
+
+class SettingsSection extends StatelessWidget {
+  const SettingsSection({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(
+            title,
+            style: TextStyle(
+              color: RestTheme.of(context).glass ? Colors.white70 : Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+        ),
+        RestPanel(
+          radius: 28,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(children: children),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A list row whose trailing control sits under the text on narrow screens.
+class ControlTile extends StatelessWidget {
+  const ControlTile({super.key, required this.title, this.subtitle, this.icon, required this.control});
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final Widget control;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final narrow = c.maxWidth < 520;
+      final text = ListTile(
+        leading: icon == null ? null : Icon(icon),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle!),
+        trailing: narrow ? null : control,
+      );
+      if (!narrow) return text;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        text,
+        Padding(
+          padding: EdgeInsets.fromLTRB(icon == null ? 16 : 56, 0, 16, 12),
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: control),
+        ),
+      ]);
+    });
+  }
+}
+
+class Choice<T> extends StatelessWidget {
+  const Choice({super.key, required this.value, required this.options, required this.onChanged});
+
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<T>(
+      showSelectedIcon: false,
+      segments: [
+        for (final e in options.entries) ButtonSegment(value: e.key, label: Text(e.value)),
+      ],
+      selected: {value},
+      onSelectionChanged: (s) => onChanged(s.first),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Look
+
+/// Two live previews to pick between Material and liquid glass.
+class StylePicker extends StatelessWidget {
+  const StylePicker({super.key, required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.value;
+    final scheme = Theme.of(context).colorScheme;
+    Widget option(UiStyle style, String label, IconData icon) {
+      final selected = s.uiStyle == style;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => controller.update((s) => s.copyWith(uiStyle: style)),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(
+                width: 3,
+                color: selected ? (RestTheme.of(context).glass ? Colors.white : scheme.primary) : Colors.transparent,
+              ),
+            ),
+            child: Column(children: [
+              AspectRatio(
+                aspectRatio: 4 / 3,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Theme(
+                    data: buildTheme(scheme: scheme, style: style),
+                    child: const _MiniStandby(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 18),
+                const SizedBox(width: 6),
+                Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              ]),
+              const SizedBox(height: 6),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Row(children: [
+      option(UiStyle.material, 'Material', Icons.palette_outlined),
+      const SizedBox(width: 12),
+      option(UiStyle.glass, 'Liquid glass', Icons.blur_on_rounded),
+    ]);
+  }
+}
+
+class _MiniStandby extends StatelessWidget {
+  const _MiniStandby();
+
+  @override
+  Widget build(BuildContext context) {
+    final rest = RestTheme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return RestBackground(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(children: [
+          Expanded(
+            child: RestPanel(
+              radius: 18,
+              padding: const EdgeInsets.all(8),
+              child: Center(
+                child: FittedBox(
+                  child: Text('9:41', style: rest.clockFont.copyWith(fontSize: 60)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: RestPanel(
+              radius: 18,
+              padding: const EdgeInsets.all(8),
+              child: FittedBox(
+                child: Column(children: [
+                  Icon(Icons.sunny, size: 30, color: rest.glass ? Colors.white : scheme.primary),
+                  Text('21°', style: rest.clockFont.copyWith(fontSize: 34, color: scheme.onSurface)),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class AccentControls extends StatelessWidget {
+  const AccentControls({super.key, required this.controller, required this.dynamicAvailable});
+
+  final SettingsController controller;
+  final bool dynamicAvailable;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.value;
+    final useDynamic = dynamicAvailable && s.useDynamicColor;
+    return Column(children: [
+      if (dynamicAvailable)
+        SwitchListTile(
+          secondary: const Icon(Icons.wallpaper_rounded),
+          title: const Text('Wallpaper colours'),
+          subtitle: const Text('Match your Android theme'),
+          value: s.useDynamicColor,
+          onChanged: (v) => controller.update((s) => s.copyWith(useDynamicColor: v)),
+        ),
+      if (!useDynamic)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Wrap(spacing: 12, runSpacing: 12, children: [
+            for (final seed in accentSeeds)
+              _Swatch(
+                color: ColorScheme.fromSeed(seedColor: Color(seed), brightness: Brightness.dark).primary,
+                selected: s.accentSeed == seed,
+                onTap: () => controller.update((s) => s.copyWith(accentSeed: seed)),
+              ),
+          ]),
+        ),
+    ]);
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({required this.color, required this.selected, required this.onTap});
+
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkResponse(
+      onTap: onTap,
+      radius: 28,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: selected ? 3 : 0),
+        ),
+        child: selected ? const Icon(Icons.check_rounded, color: Colors.black87) : null,
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Burn-in
+
+class BurnInControls extends StatelessWidget {
+  const BurnInControls({super.key, required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.value;
+    return Column(children: [
+      SwitchListTile(
+        secondary: const Icon(Icons.grid_on_rounded),
+        title: const Text('Pixel checker mask'),
+        subtitle: const Text('Turns off every other pixel and swaps them over time'),
+        value: s.checkerEnabled,
+        onChanged: (v) => controller.update((s) => s.copyWith(checkerEnabled: v)),
+      ),
+      if (s.checkerEnabled) ...[
+        ControlTile(
+          title: 'Checker size',
+          subtitle: 'Physical pixels per square',
+          control: Choice<int>(
+            value: s.checkerCell,
+            options: const {1: '1 px', 2: '2 px', 3: '3 px'},
+            onChanged: (v) => controller.update((s) => s.copyWith(checkerCell: v)),
+          ),
+        ),
+        ControlTile(
+          title: 'Invert every',
+          control: Choice<int>(
+            value: s.invertMinutes,
+            options: const {1: '1 min', 5: '5 min', 15: '15 min', 30: '30 min'},
+            onChanged: (v) => controller.update((s) => s.copyWith(invertMinutes: v)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: CheckerPreview(cell: s.checkerCell),
+        ),
+      ],
+      SwitchListTile(
+        secondary: const Icon(Icons.open_with_rounded),
+        title: const Text('Pixel shift'),
+        subtitle: const Text('Slowly moves everything by a few pixels'),
+        value: s.pixelShift,
+        onChanged: (v) => controller.update((s) => s.copyWith(pixelShift: v)),
+      ),
+    ]);
+  }
+}
+
+/// Real-size sample of the checker mask, inverting every 2 s so the swap is
+/// visible.
+class CheckerPreview extends StatefulWidget {
+  const CheckerPreview({super.key, required this.cell});
+
+  final int cell;
+
+  @override
+  State<CheckerPreview> createState() => _CheckerPreviewState();
+}
+
+class _CheckerPreviewState extends State<CheckerPreview> {
+  late final Timer _timer;
+  bool _inverted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 2), (_) => setState(() => _inverted = !_inverted));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 110,
+        child: Stack(fit: StackFit.expand, children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
+            ),
+            child: Center(
+              child: Text('12:00',
+                  style: RestTheme.of(context).clockFont.copyWith(fontSize: 64, color: Colors.white)),
+            ),
+          ),
+          CheckerMask(cell: widget.cell, inverted: _inverted),
+          Positioned(
+            left: 12,
+            bottom: 8,
+            child: Text(
+              _inverted ? 'Pattern B' : 'Pattern A',
+              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Location
+
+class LocationTile extends StatelessWidget {
+  const LocationTile({super.key, required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final place = controller.value.place;
+    return ListTile(
+      leading: Icon(place == null ? Icons.my_location_rounded : Icons.place_rounded),
+      title: const Text('Weather location'),
+      subtitle: Text(place?.name ?? 'Device location'),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => showLocationPicker(context, controller),
+    );
+  }
+}
+
+Future<void> showLocationPicker(BuildContext context, SettingsController controller) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+    builder: (_) => _LocationPicker(controller: controller, weather: AppScope.of(context).weather),
+  );
+}
+
+class _LocationPicker extends StatefulWidget {
+  const _LocationPicker({required this.controller, required this.weather});
+
+  final SettingsController controller;
+  final WeatherService weather;
+
+  @override
+  State<_LocationPicker> createState() => _LocationPickerState();
+}
+
+class _LocationPickerState extends State<_LocationPicker> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  List<Place> _results = const [];
+  bool _searching = false;
+  String? _message;
+
+  void _onQuery(String q) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      setState(() => _searching = true);
+      List<Place> results = const [];
+      try {
+        results = await WeatherService.searchPlaces(q);
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _results = results;
+        _searching = false;
+      });
+    });
+  }
+
+  Future<void> _useDevice() async {
+    final ok = await WeatherService.requestLocation();
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _message = 'Location permission was not granted. Search for a city instead.');
+      return;
+    }
+    widget.controller.update((s) => s.copyWith(place: () => null));
+    widget.weather.refresh();
+    Navigator.pop(context);
+  }
+
+  void _pick(Place p) {
+    widget.controller.update((s) => s.copyWith(place: () => p));
+    Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              controller: _query,
+              autofocus: true,
+              onChanged: _onQuery,
+              decoration: InputDecoration(
+                hintText: 'Search city',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                      )
+                    : null,
+                filled: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.my_location_rounded),
+            title: const Text('Use device location'),
+            subtitle: _message == null ? null : Text(_message!),
+            onTap: _useDevice,
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              for (final p in _results)
+                ListTile(leading: const Icon(Icons.place_outlined), title: Text(p.name), onTap: () => _pick(p)),
+            ]),
+          ),
+          const SizedBox(height: 16),
+        ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Music
+
+class MusicAccessTile extends StatelessWidget {
+  const MusicAccessTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final media = AppScope.of(context).media;
+    if (kIsWeb) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: media,
+      builder: (context, _) => ListTile(
+        leading: const Icon(Icons.music_note_rounded),
+        title: const Text('Now playing'),
+        subtitle: Text(media.hasAccess
+            ? 'Notification access granted'
+            : 'Needs notification access to read the active media session'),
+        trailing: media.hasAccess
+            ? const Icon(Icons.check_circle_rounded)
+            : FilledButton.tonal(onPressed: media.openAccessSettings, child: const Text('Grant')),
+        onTap: media.hasAccess ? media.openAccessSettings : null,
+      ),
+    );
+  }
+}

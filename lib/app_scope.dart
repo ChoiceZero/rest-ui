@@ -1,0 +1,34 @@
+import 'package:flutter/widgets.dart';
+
+import 'services/battery.dart';
+import 'services/clock.dart';
+import 'services/media.dart';
+import 'services/weather.dart';
+import 'settings/settings.dart';
+
+/// Hands the app-wide services down the tree.
+class AppScope extends InheritedWidget {
+  const AppScope({
+    super.key,
+    required this.settings,
+    required this.clock,
+    required this.weather,
+    required this.battery,
+    required this.media,
+    required super.child,
+  });
+
+  final SettingsController settings;
+  final ClockTicker clock;
+  final WeatherService weather;
+  final BatteryService battery;
+  final MediaService media;
+
+  static AppScope of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()!;
+
+  @override
+  bool updateShouldNotify(AppScope oldWidget) => false;
+}
+
+const repoUrl = 'https://github.com/ChoiceZero/rest-ui';
