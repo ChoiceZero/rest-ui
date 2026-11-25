@@ -81,6 +81,12 @@ class _SetupScreenState extends State<SetupScreen> {
                           controller: controller,
                           dynamicAvailable: DynamicColorAvailability.of(context),
                         ),
+                        const SizedBox(height: 16),
+                        RestPanel(
+                          radius: 28,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: BackgroundControls(controller: controller),
+                        ),
                       ]),
                     ),
                     _Step(

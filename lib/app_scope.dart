@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 
+import 'services/audio.dart';
 import 'services/battery.dart';
 import 'services/clock.dart';
 import 'services/media.dart';
+import 'services/timers.dart';
 import 'services/weather.dart';
 import 'settings/settings.dart';
 
@@ -15,6 +17,10 @@ class AppScope extends InheritedWidget {
     required this.weather,
     required this.battery,
     required this.media,
+    required this.player,
+    required this.countdown,
+    required this.stopwatch,
+    required this.pomodoro,
     required super.child,
   });
 
@@ -23,6 +29,10 @@ class AppScope extends InheritedWidget {
   final WeatherService weather;
   final BatteryService battery;
   final MediaService media;
+  final PlayerService player;
+  final CountdownService countdown;
+  final StopwatchService stopwatch;
+  final PomodoroService pomodoro;
 
   static AppScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!;

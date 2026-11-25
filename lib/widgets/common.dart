@@ -95,3 +95,46 @@ class CardLabel extends StatelessWidget {
     ]);
   }
 }
+
+/// Text whose characters roll vertically when they change, like a
+/// mechanical counter.
+class RollingText extends StatelessWidget {
+  const RollingText(this.text, {super.key, required this.style, this.animate = true});
+
+  final String text;
+  final TextStyle style;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animate) return Text(text, style: style);
+    final chars = text.characters.toList();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        for (var i = 0; i < chars.length; i++)
+          ClipRect(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 550),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final incoming = child.key == ValueKey('$i${chars[i]}');
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween(begin: Offset(0, incoming ? 0.65 : -0.65), end: Offset.zero)
+                        .animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: Text(chars[i], key: ValueKey('$i${chars[i]}'), style: style),
+            ),
+          ),
+      ],
+    );
+  }
+}

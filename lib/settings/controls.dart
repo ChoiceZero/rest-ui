@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../burnin/burn_in.dart';
 import '../services/weather.dart';
+import '../standby/standby_screen.dart';
+import '../standby/tool_pages.dart';
+import '../ui/effects.dart';
+import '../ui/scenery.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import 'settings.dart';
@@ -137,7 +141,14 @@ class StylePicker extends StatelessWidget {
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(icon, size: 18),
                 const SizedBox(width: 6),
-                Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
               ]),
               const SizedBox(height: 6),
             ]),
@@ -162,6 +173,7 @@ class _MiniStandby extends StatelessWidget {
     final rest = RestTheme.of(context);
     final scheme = Theme.of(context).colorScheme;
     return RestBackground(
+      effects: false,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Row(children: [
@@ -527,5 +539,143 @@ class MusicAccessTile extends StatelessWidget {
         onTap: media.hasAccess ? media.openAccessSettings : null,
       ),
     );
+  }
+}
+
+// ------------------------------------------------------------------ Effects
+
+class BackgroundControls extends StatelessWidget {
+  const BackgroundControls({super.key, required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.value;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final fx in BackgroundFx.values)
+            ChoiceChip(
+              avatar: Icon(fx.icon, size: 18),
+              label: Text(fx.label),
+              selected: s.backgroundFx == fx,
+              showCheckmark: false,
+              onSelected: (_) => controller.update((s) => s.copyWith(backgroundFx: fx)),
+            ),
+        ]),
+      ),
+      if (s.backgroundFx != BackgroundFx.off)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: FxPreview(fx: s.backgroundFx, scene: s.scene),
+        ),
+      if (s.backgroundFx == BackgroundFx.scenery)
+        ControlTile(
+          title: 'Scene',
+          control: Choice<SceneKind>(
+            value: s.scene,
+            options: {for (final k in SceneKind.values) k: k.label},
+            onChanged: (v) => controller.update((s) => s.copyWith(scene: v)),
+          ),
+        ),
+      SwitchListTile(
+        secondary: const Icon(Icons.animation_rounded),
+        title: const Text('Motion effects'),
+        subtitle: const Text('Rolling digits and 3D page transitions'),
+        value: s.motion,
+        onChanged: (v) => controller.update((s) => s.copyWith(motion: v)),
+      ),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ Pages
+
+class PagesControls extends StatelessWidget {
+  const PagesControls({super.key, required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = controller.value.pages;
+    return Column(children: [
+      for (final page in StandbyPage.values)
+        SwitchListTile(
+          secondary: Icon(page.icon),
+          title: Text(page.label),
+          value: enabled.contains(page),
+          // Keep at least one page.
+          onChanged: enabled.length == 1 && enabled.contains(page)
+              ? null
+              : (on) => controller.update(
+                    (s) => s.copyWith(pages: on ? [...s.pages, page] : s.pages.where((p) => p != page).toList()),
+                  ),
+        ),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ Timers
+
+class TimerControls extends StatelessWidget {
+  const TimerControls({super.key, required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.value;
+    Widget stepper(int value, String unit, int min, int max, Settings Function(Settings, int) apply) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          onPressed: value > min ? () => controller.update((s) => apply(s, value - 1)) : null,
+          icon: const Icon(Icons.remove_rounded),
+        ),
+        SizedBox(width: 64, child: Text('$value $unit', textAlign: TextAlign.center)),
+        IconButton(
+          onPressed: value < max ? () => controller.update((s) => apply(s, value + 1)) : null,
+          icon: const Icon(Icons.add_rounded),
+        ),
+      ]);
+    }
+
+    return Column(children: [
+      SwitchListTile(
+        secondary: const Icon(Icons.notifications_active_rounded),
+        title: const Text('Chime'),
+        subtitle: const Text('Play a sound when a timer or Pomodoro phase ends'),
+        value: s.sounds,
+        onChanged: (v) => controller.update((s) => s.copyWith(sounds: v)),
+      ),
+      ControlTile(
+        icon: Icons.psychology_rounded,
+        title: 'Focus',
+        control: stepper(s.pomodoroFocus, 'min', 1, 120, (s, v) => s.copyWith(pomodoroFocus: v)),
+      ),
+      ControlTile(
+        icon: Icons.local_cafe_rounded,
+        title: 'Short break',
+        control: stepper(s.pomodoroShort, 'min', 1, 60, (s, v) => s.copyWith(pomodoroShort: v)),
+      ),
+      ControlTile(
+        icon: Icons.weekend_rounded,
+        title: 'Long break',
+        control: stepper(s.pomodoroLong, 'min', 1, 60, (s, v) => s.copyWith(pomodoroLong: v)),
+      ),
+      ControlTile(
+        icon: Icons.repeat_rounded,
+        title: 'Sessions before long break',
+        control: stepper(s.pomodoroRounds, '', 1, 12, (s, v) => s.copyWith(pomodoroRounds: v)),
+      ),
+      SwitchListTile(
+        secondary: const Icon(Icons.fast_forward_rounded),
+        title: const Text('Auto-start next phase'),
+        value: s.pomodoroAutoStart,
+        onChanged: (v) => controller.update((s) => s.copyWith(pomodoroAutoStart: v)),
+      ),
+    ]);
   }
 }
