@@ -9,7 +9,7 @@ import '../services/weather.dart';
 import '../standby/standby_screen.dart';
 import '../standby/tool_pages.dart';
 import '../ui/effects.dart';
-import '../ui/scenery.dart';
+import '../ui/photos.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import 'settings.dart';
@@ -569,21 +569,33 @@ class BackgroundControls extends StatelessWidget {
       if (s.backgroundFx != BackgroundFx.off)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: FxPreview(fx: s.backgroundFx, scene: s.scene),
+          child: FxPreview(settings: s),
         ),
-      if (s.backgroundFx == BackgroundFx.scenery)
-        ControlTile(
-          title: 'Scene',
-          control: Choice<SceneKind>(
-            value: s.scene,
-            options: {for (final k in SceneKind.values) k: k.label},
-            onChanged: (v) => controller.update((s) => s.copyWith(scene: v)),
+      if (s.backgroundFx == BackgroundFx.photo || controller.value.pages.contains(StandbyPage.scenery))
+        ListTile(
+          leading: const Icon(Icons.photo_library_rounded),
+          title: const Text('Landscape photo'),
+          subtitle: Text(
+            s.scenePhoto == null
+                ? 'Auto — changes with the time of day'
+                : scenePhotos.where((p) => p.id == s.scenePhoto).firstOrNull?.title ?? 'Auto',
           ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => showPhotoPicker(context, controller),
         ),
+      ControlTile(
+        icon: Icons.swipe_rounded,
+        title: 'Page transition',
+        control: Choice<PageTransition>(
+          value: s.pageTransition,
+          options: {for (final t in PageTransition.values) t: t.label},
+          onChanged: (v) => controller.update((s) => s.copyWith(pageTransition: v)),
+        ),
+      ),
       SwitchListTile(
         secondary: const Icon(Icons.animation_rounded),
         title: const Text('Motion effects'),
-        subtitle: const Text('Rolling digits and 3D page transitions'),
+        subtitle: const Text('Rolling digits, photo drift and card depth'),
         value: s.motion,
         onChanged: (v) => controller.update((s) => s.copyWith(motion: v)),
       ),
@@ -606,6 +618,9 @@ class PagesControls extends StatelessWidget {
         SwitchListTile(
           secondary: Icon(page.icon),
           title: Text(page.label),
+          subtitle: page == StandbyPage.nowPlaying && !AppScope.of(context).media.supported
+              ? const Text('Not available on this platform')
+              : null,
           value: enabled.contains(page),
           // Keep at least one page.
           onChanged: enabled.length == 1 && enabled.contains(page)

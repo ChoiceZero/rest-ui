@@ -1,16 +1,19 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../app_scope.dart';
-import '../services/audio.dart';
+import '../services/media.dart';
 import '../services/timers.dart';
 import '../settings/settings.dart';
 import '../ui/effects.dart';
-import '../ui/scenery.dart';
+import '../ui/photos.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
+import '../widgets/cards.dart';
 import '../widgets/clocks.dart';
 import '../widgets/common.dart';
 
@@ -446,166 +449,258 @@ class PomodoroPage extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------------------ Player
+// ------------------------------------------------------------------ Now playing
 
-class PlayerPage extends StatelessWidget {
-  const PlayerPage({super.key});
+/// Big controls for whatever is playing on the device.
+class NowPlayingPage extends StatelessWidget {
+  const NowPlayingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final player = AppScope.of(context).player;
-    final scheme = Theme.of(context).colorScheme;
+    final media = AppScope.of(context).media;
     return ListenableBuilder(
-      listenable: player,
+      listenable: media,
       builder: (context, _) {
-        final accent = player.station?.color ?? scheme.primary;
-        final hero = ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: RestPanel(
-            tint: accent,
-            padding: const EdgeInsets.all(24),
-            child: Scaled(
-              size: const Size(440, 340),
-              child: Column(children: [
-                Row(children: [
-                  _CoverArt(color: accent, playing: player.playing, isFile: player.isFile),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      CardLabel(player.isFile ? 'Local file' : 'Internet radio',
-                          icon: player.isFile ? Icons.audio_file_rounded : Icons.radio_rounded),
-                      const SizedBox(height: 6),
-                      Text(player.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
-                      Text(
-                        switch (player.status) {
-                          PlayerStatus.loading => 'Connecting…',
-                          PlayerStatus.error => player.error ?? 'Error',
-                          _ => player.subtitle,
-                        },
-                        style: TextStyle(
-                          fontSize: 17,
-                          color: player.status == PlayerStatus.error ? scheme.error : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ]),
-                  ),
-                ]),
-                const Spacer(),
-                if (player.isFile && (player.duration ?? Duration.zero) > Duration.zero)
-                  Row(children: [
-                    Text(formatDuration(player.position), style: const TextStyle(fontSize: 13)),
-                    Expanded(
-                      child: Slider(
-                        value: player.position.inMilliseconds
-                            .clamp(0, player.duration!.inMilliseconds)
-                            .toDouble(),
-                        max: player.duration!.inMilliseconds.toDouble(),
-                        onChanged: (v) => player.seek(Duration(milliseconds: v.round())),
-                      ),
-                    ),
-                    Text(formatDuration(player.duration!), style: const TextStyle(fontSize: 13)),
-                  ]),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  RestIconButton(
-                    icon: Icons.skip_previous_rounded,
-                    size: 56,
-                    onPressed: player.isFile ? null : () => player.skip(-1),
-                    tooltip: 'Previous station',
-                  ),
-                  const SizedBox(width: 22),
-                  RestIconButton(
-                    icon: player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    size: 76,
-                    emphasized: true,
-                    onPressed: player.toggle,
-                    tooltip: player.playing ? 'Pause' : 'Play',
-                  ),
-                  const SizedBox(width: 22),
-                  RestIconButton(
-                    icon: Icons.skip_next_rounded,
-                    size: 56,
-                    onPressed: player.isFile ? null : () => player.skip(1),
-                    tooltip: 'Next station',
-                  ),
-                ]),
-                Row(children: [
-                  const Icon(Icons.volume_down_rounded, size: 22),
-                  Expanded(child: Slider(value: player.volume, onChanged: player.setVolume)),
-                  const Icon(Icons.volume_up_rounded, size: 22),
-                ]),
-              ]),
+        final np = media.nowPlaying;
+        if (!media.supported) {
+          return const _MediaMessage(
+            icon: Icons.devices_other_rounded,
+            title: 'Now playing isn’t available here',
+            body: 'Browsers and macOS can’t see what other apps are playing. '
+                'Use the Android, Windows or Linux app to show and control it.',
+            showGetApp: true,
+          );
+        }
+        if (!media.hasAccess && media.needsAccessGrant) {
+          return _MediaMessage(
+            icon: Icons.key_rounded,
+            title: 'Allow notification access',
+            body: 'Android only shares what other apps are playing with apps that have notification access.',
+            action: RestButton(label: 'Grant access', icon: Icons.key_rounded, onPressed: media.openAccessSettings),
+          );
+        }
+        if (np == null) {
+          return const _MediaMessage(
+            icon: Icons.music_off_rounded,
+            title: 'Nothing playing',
+            body: 'Start music, a podcast or a video in any app and it will show up here.',
+          );
+        }
+        return Stack(fit: StackFit.expand, children: [
+          if (np.art != null) _ArtBackdrop(art: np.art!),
+          _HeroLayout(
+            hero: _BigArt(art: np.art, playing: np.playing),
+            side: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: _NowPlayingDetails(media: media, np: np),
             ),
           ),
-        );
-
-        final list = ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: RestPanel(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final s in stations)
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: s.color.withValues(alpha: 0.25),
-                      child: Icon(Icons.radio_rounded, color: s.color),
-                    ),
-                    title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(s.genre),
-                    trailing: player.station == s && player.playing
-                        ? Icon(Icons.graphic_eq_rounded, color: s.color)
-                        : null,
-                    selected: player.station == s,
-                    onTap: () => player.playStation(s),
-                  ),
-                ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.folder_open_rounded)),
-                  title: const Text('Open audio file…', style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Play music from this device'),
-                  onTap: player.pickFile,
-                ),
-              ],
-            ),
-          ),
-        );
-        return _HeroLayout(hero: hero, side: list);
+        ]);
       },
     );
   }
 }
 
-/// Station colour tile with dancing equaliser bars while playing.
-class _CoverArt extends StatelessWidget {
-  const _CoverArt({required this.color, required this.playing, required this.isFile});
+class _NowPlayingDetails extends StatelessWidget {
+  const _NowPlayingDetails({required this.media, required this.np});
 
-  final Color color;
-  final bool playing;
-  final bool isFile;
+  final MediaService media;
+  final NowPlaying np;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 130,
-      height: 130,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [color, Color.lerp(color, Colors.black, 0.55)!],
-        ),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 30)],
+    final scheme = Theme.of(context).colorScheme;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: 460,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (np.playing)
+              SizedBox(width: 22, height: 18, child: FxTime(fps: 20, builder: (_, t) => CustomPaint(painter: _EqPainter(t))))
+            else
+              Icon(Icons.pause_rounded, size: 18, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(child: CardLabel(np.appName)),
+          ]),
+          const SizedBox(height: 10),
+          Text(np.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, height: 1.1)),
+          const SizedBox(height: 6),
+          Text(
+            [np.artist, np.album].where((s) => s.isNotEmpty).join(' — '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 20, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 18),
+          _SeekBar(media: media, np: np),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            RestIconButton(icon: Icons.skip_previous_rounded, size: 64, onPressed: media.previous, tooltip: 'Previous'),
+            const SizedBox(width: 26),
+            RestIconButton(
+              icon: np.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: 88,
+              emphasized: true,
+              onPressed: media.toggle,
+              tooltip: np.playing ? 'Pause' : 'Play',
+            ),
+            const SizedBox(width: 26),
+            RestIconButton(icon: Icons.skip_next_rounded, size: 64, onPressed: media.next, tooltip: 'Next'),
+          ]),
+        ]),
       ),
-      child: playing
-          ? FxTime(
-              fps: 24,
-              builder: (context, t) => CustomPaint(painter: _EqPainter(t)),
-            )
-          : Icon(isFile ? Icons.music_note_rounded : Icons.radio_rounded, size: 56, color: Colors.white),
+    );
+  }
+}
+
+/// Progress that follows playback and can be dragged to seek.
+class _SeekBar extends StatefulWidget {
+  const _SeekBar({required this.media, required this.np});
+
+  final MediaService media;
+  final NowPlaying np;
+
+  @override
+  State<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<_SeekBar> {
+  double? _dragMs;
+
+  @override
+  Widget build(BuildContext context) {
+    final np = widget.np;
+    final total = np.durationMs;
+    if (total <= 0) return const SizedBox(height: 8);
+    final scheme = Theme.of(context).colorScheme;
+    final label = TextStyle(fontSize: 14, color: scheme.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+    return LiveBuilder(
+      listenable: widget.media,
+      active: np.playing && _dragMs == null,
+      builder: (context) {
+        final pos = _dragMs ?? np.positionAt(DateTime.now()).inMilliseconds.toDouble();
+        return Column(children: [
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(trackHeight: 6, overlayShape: SliderComponentShape.noOverlay),
+            child: Slider(
+              value: pos.clamp(0, total.toDouble()),
+              max: total.toDouble(),
+              onChanged: np.canSeek ? (v) => setState(() => _dragMs = v) : null,
+              onChangeEnd: np.canSeek
+                  ? (v) {
+                      widget.media.seek(Duration(milliseconds: v.round()));
+                      setState(() => _dragMs = null);
+                    }
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(formatDuration(Duration(milliseconds: pos.round())), style: label),
+            Text('-${formatDuration(Duration(milliseconds: (total - pos).round().clamp(0, total)))}', style: label),
+          ]),
+        ]);
+      },
+    );
+  }
+}
+
+/// Album art, large, with a soft glow; a placeholder when there is none.
+class _BigArt extends StatelessWidget {
+  const _BigArt({required this.art, required this.playing});
+
+  final Uint8List? art;
+  final bool playing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AspectRatio(
+      aspectRatio: 1,
+      child: AnimatedScale(
+        // Shrinks a little while paused, like a record being lifted.
+        scale: playing ? 1 : 0.9,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutBack,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 40, offset: const Offset(0, 16))],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: art == null
+                ? ColoredBox(
+                    color: scheme.surfaceContainerHigh,
+                    child: FittedBox(child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Icon(Icons.album_rounded, color: scheme.onSurfaceVariant),
+                    )),
+                  )
+                : Image.memory(art!, fit: BoxFit.cover, gaplessPlayback: true),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The artwork, hugely blurred and darkened, as the page's backdrop.
+class _ArtBackdrop extends StatelessWidget {
+  const _ArtBackdrop({required this.art});
+
+  final Uint8List art;
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: 60, sigmaY: 60, tileMode: TileMode.decal),
+          child: Image.memory(art, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 200),
+        ),
+        ColoredBox(color: Colors.black.withValues(alpha: 0.55)),
+      ]);
+}
+
+class _MediaMessage extends StatelessWidget {
+  const _MediaMessage({required this.icon, required this.title, required this.body, this.action, this.showGetApp = false});
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
+  final bool showGetApp;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 24, 32, 72),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 460,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 72, color: scheme.onSurfaceVariant),
+                const SizedBox(height: 16),
+                Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text(body, textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: scheme.onSurfaceVariant)),
+                if (action != null) ...[const SizedBox(height: 22), action!],
+                if (showGetApp) ...[
+                  const SizedBox(height: 22),
+                  RestButton(label: 'Get the app', icon: Icons.download_rounded, onPressed: openRepo),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -617,16 +712,15 @@ class _EqPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const bars = 5;
-    final w = size.width / (bars * 2 + 1);
+    const bars = 4;
+    final w = size.width / (bars * 2 - 1);
     final p = Paint()..color = Colors.white.withValues(alpha: 0.9);
     for (var i = 0; i < bars; i++) {
       final v = 0.25 +
           0.75 * ((math.sin(t.value * (3.1 + i * 0.7) + i * 1.9) + math.sin(t.value * (5.3 - i * 0.4) + i)) / 4 + 0.5);
-      final h = size.height * 0.6 * v;
-      final x = w * (1 + i * 2);
+      final h = size.height * v;
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height * 0.8 - h, w, h), Radius.circular(w / 2)),
+        RRect.fromRectAndRadius(Rect.fromLTWH(w * i * 2, size.height - h, w, h), Radius.circular(w / 2)),
         p,
       );
     }
@@ -638,6 +732,7 @@ class _EqPainter extends CustomPainter {
 
 // ------------------------------------------------------------------ Scenery
 
+/// A real landscape photo filling the screen, with the clock on top.
 class SceneryPage extends StatelessWidget {
   const SceneryPage({super.key, required this.settings});
 
@@ -648,78 +743,155 @@ class SceneryPage extends StatelessWidget {
     final scope = AppScope.of(context);
     const shadow = [Shadow(color: Colors.black54, blurRadius: 24)];
     return Stack(fit: StackFit.expand, children: [
-      AnimatedSwitcher(
-        duration: Duration(milliseconds: settings.motion ? 900 : 0),
-        // The default layout loosens constraints; scenes must fill the page.
-        layoutBuilder: (current, previous) =>
-            Stack(fit: StackFit.expand, children: [...previous, ?current]),
-        child: RepaintBoundary(
-          key: ValueKey(settings.scene),
-          child: FxTime(
-            builder: (context, t) => CustomPaint(
-              size: Size.infinite,
-              painter: ScenePainter(kind: settings.scene, time: t),
-            ),
+      PhotoScene(photoId: settings.scenePhoto, motion: settings.motion),
+      // Darken the top so the clock stays readable on bright skies.
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x99000000), Color(0x00000000), Color(0x00000000), Color(0x66000000)],
+            stops: [0, 0.45, 0.75, 1],
           ),
         ),
       ),
       SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(36, 28, 36, 64),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TickBuilder(
-              clock: scope.clock,
-              builder: (context, now) => FittedBox(
+          child: TickBuilder(
+            clock: scope.clock,
+            builder: (context, now) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                RollingText(
-                  formatTime(now, use24h: settings.use24h),
-                  animate: settings.motion,
-                  style: RestTheme.of(context).clockFont.copyWith(
-                        fontSize: 96,
-                        height: 1,
-                        color: Colors.white,
-                        shadows: shadow,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                ),
-                Text(formatDate(now),
-                    style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.w600, shadows: shadow)),
+                  RollingText(
+                    formatTime(now, use24h: settings.use24h),
+                    animate: settings.motion,
+                    style: RestTheme.of(context).clockFont.copyWith(
+                          fontSize: 96,
+                          height: 1,
+                          color: Colors.white,
+                          shadows: shadow,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                  ),
+                  Text(formatDate(now),
+                      style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.w600, shadows: shadow)),
                 ]),
               ),
-            ),
-            const Spacer(),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final k in SceneKind.values)
+              const Spacer(),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 RestIconButton(
-                  icon: k.icon,
-                  size: 46,
-                  emphasized: k == settings.scene,
-                  tooltip: k.label,
-                  onPressed: () => scope.settings.update((s) => s.copyWith(scene: k)),
+                  icon: Icons.photo_library_rounded,
+                  size: 48,
+                  tooltip: 'Choose photo',
+                  onPressed: () => showPhotoPicker(context, scope.settings),
                 ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    child: PhotoCredit(photo: resolvePhoto(settings.scenePhoto, now)),
+                  ),
+                ),
+              ]),
             ]),
-          ]),
+          ),
         ),
       ),
     ]);
   }
 }
 
-/// Reusable preview of an effect for settings.
-class FxPreview extends StatelessWidget {
-  const FxPreview({super.key, required this.fx, required this.scene});
+/// Grid of the bundled photos plus "Auto (time of day)".
+Future<void> showPhotoPicker(BuildContext context, SettingsController controller) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+    builder: (context) => ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final selected = controller.value.scenePhoto;
+        final scheme = Theme.of(context).colorScheme;
+        void pick(String? id) {
+          controller.update((s) => s.copyWith(scenePhoto: () => id));
+          Navigator.pop(context);
+        }
 
-  final BackgroundFx fx;
-  final SceneKind scene;
+        Widget tile({required bool active, required VoidCallback onTap, required Widget child, required String label}) {
+          return InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Column(children: [
+              Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: active ? scheme.primary : Colors.transparent, width: 3),
+                  ),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+            ]),
+          );
+        }
+
+        return SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.75,
+          child: GridView.extent(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            maxCrossAxisExtent: 220,
+            childAspectRatio: 1.25,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: [
+              tile(
+                active: selected == null,
+                onTap: () => pick(null),
+                label: 'Auto (time of day)',
+                child: ColoredBox(
+                  color: scheme.secondaryContainer,
+                  child: Icon(Icons.schedule_rounded, size: 40, color: scheme.onSecondaryContainer),
+                ),
+              ),
+              for (final p in scenePhotos)
+                tile(
+                  active: selected == p.id,
+                  onTap: () => pick(p.id),
+                  label: p.title,
+                  child: Image.asset(p.asset, fit: BoxFit.cover, cacheWidth: 400),
+                ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Small live preview of a background effect, for settings.
+class FxPreview extends StatelessWidget {
+  const FxPreview({super.key, required this.settings});
+
+  final Settings settings;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: SizedBox(
           height: 120,
-          child: ColoredBox(color: Colors.black, child: FxLayer(fx: fx, scene: scene)),
+          child: ColoredBox(
+            color: Colors.black,
+            child: FxLayer(fx: settings.backgroundFx, photoId: settings.scenePhoto, motion: settings.motion),
+          ),
         ),
       );
 }

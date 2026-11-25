@@ -26,17 +26,18 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 
 ## Features
 
-| | Android app | Web & desktop |
-|---|---|---|
-| Clock (digital / analog) | ✓ | ✓ |
-| Weather (Open-Meteo, no API key) | ✓ | ✓ |
-| Calendar | ✓ | ✓ |
-| Now playing + controls | ✓ | — |
-| Battery | ✓ | — |
-| Link to this repo | — | ✓ |
-| Radio & local audio player | ✓ | ✓ |
-| Timer, stopwatch, Pomodoro | ✓ | ✓ |
-| Scenery (live landscapes) | ✓ | ✓ |
+| | Android | Windows & Linux | macOS | Web |
+|---|---|---|---|---|
+| Clock (digital / analog) | ✓ | ✓ | ✓ | ✓ |
+| Weather (Open-Meteo, no API key) | ✓ | ✓ | ✓ | ✓ |
+| Control what the device is playing | ✓ | ✓ | — | — |
+| Battery | ✓ | — | — | — |
+| Timer, stopwatch, Pomodoro | ✓ | ✓ | ✓ | ✓ |
+| Landscape photos | ✓ | ✓ | ✓ | ✓ |
+| Link to this repo | — | — | — | ✓ |
+
+Browsers and macOS give apps no way to see or control other apps' playback,
+so Now playing is hidden there.
 
 ## Pages
 
@@ -44,18 +45,23 @@ Swipe horizontally between pages, and swipe vertically inside a stack.
 Tap anywhere to show the settings button.
 
 - **Widgets**: two StandBy-style smart stacks. The left one holds the clocks;
-  the right one holds weather, music, battery and the calendar. Music jumps to
-  the front when playback starts.
+  the right one holds weather, music and battery. Music jumps to the front
+  when playback starts.
 - **Clock**: one full-screen clock.
 - **Info**: the simple text-only view (the web build opens here first).
-- **Player**: internet radio (Radio Paradise, FIP, Nightride FM) or audio
-  files from your device.
+- **Now playing**: big artwork, title, a seek bar and play/pause/skip for
+  whatever is playing on the device, in any app:
+  - **Android**: through notification access.
+  - **Windows**: through the system media controls.
+  - **Linux**: through MPRIS.
 - **Timer**, **Stopwatch** (with laps) and **Pomodoro** (configurable
   focus/break lengths). They keep running while you're on other pages: a pill
   at the top shows what's active, and the timer page comes forward when it
   rings.
-- **Scenery**: procedural mountains, dunes, sea or forest, with the sky, sun,
-  moon and stars following the real time of day.
+- **Scenery**: real landscape photos with a slow pan and zoom. Pick one, or
+  use **Auto**, which picks day, golden-hour or night photos to match the
+  time and changes them every 20 minutes. The 14 photos are CC0; credits are
+  in [`assets/scenery/CREDITS.md`](assets/scenery/CREDITS.md).
 
 You can switch any page on or off in Settings → Pages. Tap the screen to show
 the page bar.
@@ -68,10 +74,14 @@ slowly drifting colour fields). You can switch at any time in Settings.
 
 ## Background & motion
 
-Animated backgrounds: **Waves**, **Aurora**, **Particles** or **Scenery**, or
-Off for a pure-black screen. They're capped at 30 fps. **Motion effects** adds
-rolling clock digits and 3D depth transitions between pages. Both are
-toggleable in setup and Settings.
+- **Background**: animated dot fields (**Dot waves**, **Dot ripples** or a
+  perspective **Dot terrain**, capped at 30 fps), a dimmed landscape
+  **Photo**, or **Off** for a pure-black screen.
+- **Page transition**: Slide, Fade, Zoom, Depth, Cube or Stack.
+- **Motion effects**: rolling clock digits, photo drift and card depth in the
+  widget stacks.
+
+All of these are in setup and Settings.
 
 ## OLED burn-in protection
 
@@ -89,8 +99,7 @@ You can turn this on during setup or in Settings.
 - **Notification access** to read and control the active media session
   (`MediaListenerService`).
 
-On Linux, the player needs GStreamer: `gstreamer1.0-plugins-good` for MP3
-and `gstreamer1.0-libav` for AAC.
+On Linux, timer chimes play through GStreamer (`gstreamer1.0-plugins-good`).
 
 ## Build
 

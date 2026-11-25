@@ -10,6 +10,10 @@ set(BINARY_NAME "rest_ui")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# audioplayers_windows still includes <experimental/coroutine>, which newer
+# MSVC (14.5x) rejects unless this is defined.
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

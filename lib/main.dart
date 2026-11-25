@@ -20,7 +20,6 @@ Future<void> main() async {
     weather: WeatherService(settings),
     battery: BatteryService(),
     media: MediaService(),
-    player: PlayerService(settings),
     countdown: CountdownService(settings, chime),
     stopwatch: StopwatchService(),
     pomodoro: PomodoroService(settings, chime),

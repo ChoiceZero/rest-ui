@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +21,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.widgets => 'Widgets',
         StandbyPage.clock => 'Clock',
         StandbyPage.info => 'Info',
-        StandbyPage.player => 'Player',
+        StandbyPage.nowPlaying => 'Now playing',
         StandbyPage.timer => 'Timer',
         StandbyPage.stopwatch => 'Stopwatch',
         StandbyPage.pomodoro => 'Pomodoro',
@@ -31,7 +32,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.widgets => Icons.dashboard_rounded,
         StandbyPage.clock => Icons.schedule_rounded,
         StandbyPage.info => Icons.notes_rounded,
-        StandbyPage.player => Icons.radio_rounded,
+        StandbyPage.nowPlaying => Icons.graphic_eq_rounded,
         StandbyPage.timer => Icons.hourglass_bottom_rounded,
         StandbyPage.stopwatch => Icons.timer_outlined,
         StandbyPage.pomodoro => Icons.self_improvement_rounded,
@@ -39,9 +40,16 @@ extension StandbyPageX on StandbyPage {
       };
 }
 
-/// Page order for this platform: the web build leads with the info view.
-List<StandbyPage> orderedPages(Settings s) =>
-    kIsWeb ? [...s.pages.where((p) => p == StandbyPage.info), ...s.pages.where((p) => p != StandbyPage.info)] : s.pages;
+/// Pages to show on this platform, in order. The web build leads with the
+/// info view; "Now playing" needs a platform that can see other apps.
+List<StandbyPage> orderedPages(Settings s, {required bool mediaSupported}) {
+  var pages = s.pages.where((p) => mediaSupported || p != StandbyPage.nowPlaying).toList();
+  if (pages.isEmpty) pages = [StandbyPage.clock];
+  if (kIsWeb) {
+    pages = [...pages.where((p) => p == StandbyPage.info), ...pages.where((p) => p != StandbyPage.info)];
+  }
+  return pages;
+}
 
 /// The always-on display: swipe horizontally between pages, tap to reveal
 /// the page bar and settings button.
@@ -154,7 +162,8 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     // Pages may have been switched on or off: stay on the same page if it
     // still exists.
-    final order = orderedPages(AppScope.of(context).settings.value);
+    final scope = AppScope.of(context);
+    final order = orderedPages(scope.settings.value, mediaSupported: scope.media.supported);
     final i = current == null ? 0 : order.indexOf(current);
     if (_pages.hasClients) _pages.jumpToPage(i < 0 ? 0 : i);
     _scheduleHide();
@@ -168,7 +177,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
       builder: (context, _) {
         final s = controller.value;
         _syncWakelock(s.keepScreenOn);
-        _order = orderedPages(s);
+        _order = orderedPages(s, mediaSupported: AppScope.of(context).media.supported);
         if (_index >= _order.length) _index = _order.length - 1;
         return Scaffold(
           backgroundColor: Colors.black,
@@ -186,10 +195,10 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
                       setState(() => _index = i);
                       _showChrome();
                     },
-                    itemBuilder: (context, i) => _DepthTransition(
+                    itemBuilder: (context, i) => _PageTransitionFx(
                       controller: _pages,
                       index: i,
-                      enabled: s.motion,
+                      style: s.pageTransition,
                       child: KeyedSubtree(key: ValueKey(_order[i]), child: _buildPage(_order[i], s)),
                     ),
                   ),
@@ -221,7 +230,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
         StandbyPage.widgets => WidgetsPage(settings: s, onSetLocation: () => _openSettings(focusLocation: true)),
         StandbyPage.clock => ClockPage(settings: s),
         StandbyPage.info => InfoPage(settings: s),
-        StandbyPage.player => const PlayerPage(),
+        StandbyPage.nowPlaying => const NowPlayingPage(),
         StandbyPage.timer => const TimerPage(),
         StandbyPage.stopwatch => const StopwatchPage(),
         StandbyPage.pomodoro => const PomodoroPage(),
@@ -229,41 +238,89 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
       };
 }
 
-/// Pages recede in depth as they slide away.
-class _DepthTransition extends StatelessWidget {
-  const _DepthTransition({required this.controller, required this.index, required this.enabled, required this.child});
+extension PageTransitionX on PageTransition {
+  String get label => switch (this) {
+        PageTransition.slide => 'Slide',
+        PageTransition.fade => 'Fade',
+        PageTransition.zoom => 'Zoom',
+        PageTransition.depth => 'Depth',
+        PageTransition.cube => 'Cube',
+        PageTransition.stack => 'Stack',
+      };
+}
+
+/// Applies the chosen transition to one page of the swipeable [PageView],
+/// from its offset `o` (0 = centred, ±1 = one page away).
+class _PageTransitionFx extends StatelessWidget {
+  const _PageTransitionFx({required this.controller, required this.index, required this.style, required this.child});
 
   final PageController controller;
   final int index;
-  final bool enabled;
+  final PageTransition style;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    if (!enabled) return child;
-    return AnimatedBuilder(
-      animation: controller,
-      child: child,
-      builder: (context, child) {
-        var page = index.toDouble();
-        if (controller.hasClients && controller.position.haveDimensions) {
-          page = controller.page ?? page;
-        }
-        final o = (page - index).clamp(-1.0, 1.0);
-        final d = o.abs();
-        if (d == 0) return child!;
-        return Opacity(
-          opacity: (1 - d * 0.7).clamp(0.0, 1.0),
-          child: Transform(
-            alignment: o > 0 ? Alignment.centerRight : Alignment.centerLeft,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..rotateY(o * 0.45)
-              ..scaleByDouble(1 - d * 0.12, 1 - d * 0.12, 1, 1),
-            child: child,
-          ),
-        );
-      },
+    if (style == PageTransition.slide) return child;
+    return LayoutBuilder(
+      builder: (context, box) => AnimatedBuilder(
+        animation: controller,
+        child: child,
+        builder: (context, child) {
+          var page = index.toDouble();
+          if (controller.hasClients && controller.position.haveDimensions) {
+            page = controller.page ?? page;
+          }
+          final o = (page - index).clamp(-1.0, 1.0);
+          final d = o.abs();
+          if (d == 0) return child!;
+          // Cancels the PageView's own slide, for transitions that stay put.
+          final pin = Offset(o * box.maxWidth, 0);
+          return switch (style) {
+            PageTransition.fade => Transform.translate(
+                offset: pin,
+                child: Opacity(opacity: (1 - d).clamp(0.0, 1.0), child: child),
+              ),
+            PageTransition.zoom => Transform.translate(
+                offset: pin,
+                child: Opacity(
+                  opacity: (1 - d).clamp(0.0, 1.0),
+                  // Leaving pages grow past you; arriving ones grow into place.
+                  child: Transform.scale(scale: o > 0 ? 1 + d * 0.25 : 1 - d * 0.25, child: child),
+                ),
+              ),
+            PageTransition.depth => Opacity(
+                opacity: (1 - d * 0.7).clamp(0.0, 1.0),
+                child: Transform(
+                  alignment: o > 0 ? Alignment.centerRight : Alignment.centerLeft,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateY(o * 0.45)
+                    ..scaleByDouble(1 - d * 0.12, 1 - d * 0.12, 1, 1),
+                  child: child,
+                ),
+              ),
+            PageTransition.cube => Transform(
+                alignment: o > 0 ? Alignment.centerRight : Alignment.centerLeft,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0009)
+                  ..rotateY(o * math.pi / 2),
+                child: Opacity(opacity: (1 - d * 0.5).clamp(0.0, 1.0), child: child),
+              ),
+            // The page underneath stays and sinks back; the next one slides over it.
+            PageTransition.stack => o > 0
+                ? Transform.translate(
+                    offset: pin,
+                    child: Opacity(
+                      opacity: (1 - d * 0.8).clamp(0.0, 1.0),
+                      child: Transform.scale(scale: 1 - d * 0.1, child: child),
+                    ),
+                  )
+                : child!,
+            PageTransition.slide => child!,
+          };
+        },
+      ),
     );
   }
 }
@@ -391,7 +448,7 @@ class _Bar extends StatelessWidget {
 }
 
 /// Small pill for whatever is running elsewhere (timer, Pomodoro,
-/// stopwatch, radio). Tap to jump to it.
+/// stopwatch, music). Tap to jump to it.
 class _LiveActivity extends StatelessWidget {
   const _LiveActivity({required this.current, required this.pages, required this.onTap});
 
@@ -405,7 +462,7 @@ class _LiveActivity extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final glass = RestTheme.of(context).glass;
     return LiveBuilder(
-      listenable: Listenable.merge([scope.countdown, scope.pomodoro, scope.stopwatch, scope.player, scope.clock]),
+      listenable: Listenable.merge([scope.countdown, scope.pomodoro, scope.stopwatch, scope.media, scope.clock]),
       active: false,
       builder: (context) {
         final now = DateTime.now();
@@ -419,7 +476,8 @@ class _LiveActivity extends StatelessWidget {
                 '${scope.pomodoro.phase.label} · ${formatDuration(scope.pomodoro.remaining(now))}', null),
           if (scope.stopwatch.running)
             (StandbyPage.stopwatch, Icons.timer_outlined, formatDuration(scope.stopwatch.elapsed), null),
-          if (scope.player.playing) (StandbyPage.player, Icons.graphic_eq_rounded, scope.player.title, null),
+          if (scope.media.nowPlaying case final np? when np.playing)
+            (StandbyPage.nowPlaying, Icons.graphic_eq_rounded, np.artist.isEmpty ? np.title : '${np.title} · ${np.artist}', null),
         ].where((e) => e.$1 != current && pages.contains(e.$1)).toList();
 
         return SafeArea(

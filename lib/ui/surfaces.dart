@@ -300,7 +300,7 @@ class RestBackground extends StatelessWidget {
           return Stack(fit: StackFit.expand, children: [
             const ColoredBox(color: Colors.black),
             if (glass) const RepaintBoundary(child: _DriftingBlobs()),
-            if (fx != BackgroundFx.off) FxLayer(fx: fx, scene: s.scene),
+            if (fx != BackgroundFx.off) FxLayer(fx: fx, photoId: s.scenePhoto, motion: s.motion),
           ]);
         },
       ),

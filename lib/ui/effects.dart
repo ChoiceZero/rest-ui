@@ -1,26 +1,28 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../settings/settings.dart';
-import 'scenery.dart';
+import 'photos.dart';
 
 extension BackgroundFxX on BackgroundFx {
   String get label => switch (this) {
         BackgroundFx.off => 'Off',
-        BackgroundFx.waves => 'Waves',
-        BackgroundFx.aurora => 'Aurora',
-        BackgroundFx.particles => 'Particles',
-        BackgroundFx.scenery => 'Scenery',
+        BackgroundFx.dotWaves => 'Dot waves',
+        BackgroundFx.dotRipples => 'Dot ripples',
+        BackgroundFx.dotTerrain => 'Dot terrain',
+        BackgroundFx.photo => 'Photo',
       };
 
   IconData get icon => switch (this) {
         BackgroundFx.off => Icons.block_rounded,
-        BackgroundFx.waves => Icons.waves_rounded,
-        BackgroundFx.aurora => Icons.auto_awesome_rounded,
-        BackgroundFx.particles => Icons.bubble_chart_rounded,
-        BackgroundFx.scenery => Icons.landscape_rounded,
+        BackgroundFx.dotWaves => Icons.blur_linear_rounded,
+        BackgroundFx.dotRipples => Icons.blur_circular_rounded,
+        BackgroundFx.dotTerrain => Icons.grid_4x4_rounded,
+        BackgroundFx.photo => Icons.landscape_rounded,
       };
 }
 
@@ -65,26 +67,28 @@ class _FxTimeState extends State<FxTime> with SingleTickerProviderStateMixin {
 
 /// Full-screen animated effect layer.
 class FxLayer extends StatelessWidget {
-  const FxLayer({super.key, required this.fx, this.scene = SceneKind.mountains});
+  const FxLayer({super.key, required this.fx, this.photoId, this.motion = true});
 
   final BackgroundFx fx;
-  final SceneKind scene;
+  final String? photoId;
+  final bool motion;
 
   @override
   Widget build(BuildContext context) {
     if (fx == BackgroundFx.off) return const SizedBox.expand();
+    if (fx == BackgroundFx.photo) {
+      return PhotoScene(photoId: photoId, motion: motion, dim: 0.5);
+    }
     final scheme = Theme.of(context).colorScheme;
-    final palette = [scheme.primary, scheme.tertiary, scheme.secondary, scheme.inversePrimary];
+    final colors = (scheme.primary, scheme.tertiary);
     return RepaintBoundary(
       child: FxTime(
         builder: (context, t) => CustomPaint(
           size: Size.infinite,
           painter: switch (fx) {
-            BackgroundFx.waves => _WavesPainter(t, palette),
-            BackgroundFx.aurora => _AuroraPainter(t, palette),
-            BackgroundFx.particles => _ParticlesPainter(t, palette),
-            BackgroundFx.scenery => _DimmedScene(scene, t),
-            BackgroundFx.off => null,
+            BackgroundFx.dotRipples => _DotRipplesPainter(t, colors),
+            BackgroundFx.dotTerrain => _DotTerrainPainter(t, colors),
+            _ => _DotWavesPainter(t, colors),
           },
         ),
       ),
@@ -92,170 +96,128 @@ class FxLayer extends StatelessWidget {
   }
 }
 
-/// Layered, drifting sine waves with glowing crests.
-class _WavesPainter extends CustomPainter {
-  _WavesPainter(this.time, this.palette) : super(repaint: time);
+/// Dots are bucketed by intensity so a whole frame is a handful of
+/// `drawRawPoints` calls instead of thousands of circles.
+const _buckets = 7;
+
+abstract class _DotPainter extends CustomPainter {
+  _DotPainter(this.time, this.colors) : super(repaint: time);
 
   final ValueNotifier<double> time;
-  final List<Color> palette;
+  final (Color, Color) colors;
+
+  /// Fills [out] with (x, y, intensity 0..1) for every dot.
+  void dots(Size size, double t, void Function(double x, double y, double v) out);
+
+  /// Dot diameter for intensity bucket [b] of [_buckets].
+  double diameter(int b) => 1.2 + b * 0.75;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = time.value;
-    final w = size.width, h = size.height;
-    const layers = 4;
-    for (var i = 0; i < layers; i++) {
-      final color = palette[i % palette.length];
-      final base = h * (0.58 + i * 0.09);
-      final amp = h * (0.05 - i * 0.006);
-      final k = 2 * math.pi / (w * (0.9 - i * 0.12));
-      final speed = 0.25 + i * 0.12;
-      final dir = i.isEven ? 1 : -1;
-      double y(double x) =>
-          base +
-          math.sin(x * k + t * speed * dir + i * 1.3) * amp +
-          math.sin(x * k * 2.3 - t * speed * 1.4 * dir + i) * amp * 0.45;
-
-      final crest = Path()..moveTo(0, y(0));
-      for (double x = 0; x <= w + 8; x += 8) {
-        crest.lineTo(x, y(x));
-      }
-      final body = Path.from(crest)
-        ..lineTo(w, h)
-        ..lineTo(0, h)
-        ..close();
-      canvas.drawPath(
-        body,
+    final lists = List.generate(_buckets, (_) => <double>[]);
+    dots(size, time.value, (x, y, v) {
+      if (v <= 0.04) return;
+      final b = (v.clamp(0.0, 0.999) * _buckets).floor();
+      lists[b]
+        ..add(x)
+        ..add(y);
+    });
+    final shaderRect = Offset.zero & size;
+    for (var b = 0; b < _buckets; b++) {
+      if (lists[b].isEmpty) continue;
+      final a = 0.12 + 0.88 * (b + 1) / _buckets;
+      canvas.drawRawPoints(
+        ui.PointMode.points,
+        Float32List.fromList(lists[b]),
         Paint()
+          ..strokeWidth = diameter(b)
+          ..strokeCap = StrokeCap.round
           ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [color.withValues(alpha: 0.30), color.withValues(alpha: 0.04)],
-          ).createShader(Rect.fromLTRB(0, base - amp * 1.5, w, h)),
-      );
-      canvas.drawPath(
-        crest,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = color.withValues(alpha: 0.55)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+            colors: [colors.$1.withValues(alpha: a), colors.$2.withValues(alpha: a)],
+          ).createShader(shaderRect),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_WavesPainter old) => old.palette != palette;
+  bool shouldRepaint(_DotPainter old) => old.colors != colors;
 }
 
-/// Northern-lights curtains: bright lower edges fading upward.
-class _AuroraPainter extends CustomPainter {
-  _AuroraPainter(this.time, this.palette) : super(repaint: time);
-
-  final ValueNotifier<double> time;
-  final List<Color> palette;
-
-  static final _stars = () {
-    final r = math.Random(3);
-    return List.generate(70, (_) => (r.nextDouble(), r.nextDouble(), r.nextDouble()));
-  }();
+/// A dot grid with bands of light rolling across it like swell.
+class _DotWavesPainter extends _DotPainter {
+  _DotWavesPainter(super.time, super.colors);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final t = time.value;
-    final w = size.width, h = size.height;
-
-    final star = Paint();
-    for (final (x, y, p) in _stars) {
-      star.color = Colors.white.withValues(alpha: 0.25 + 0.25 * math.sin(t * (0.5 + p) + p * 30));
-      canvas.drawCircle(Offset(x * w, y * h), 0.6 + p, star);
-    }
-
-    final colors = [const Color(0xFF3CF2A6), palette[0], const Color(0xFF7A5CFF)];
-    for (var i = 0; i < 3; i++) {
-      final color = colors[i];
-      final baseY = h * (0.38 + i * 0.1);
-      final height = h * (0.32 - i * 0.05);
-      double edge(double x) =>
-          baseY +
-          math.sin(x * 0.004 + t * (0.18 + i * 0.07) + i * 2) * h * 0.06 +
-          math.sin(x * 0.011 - t * (0.27 + i * 0.05)) * h * 0.025;
-      final path = Path()..moveTo(0, edge(0));
-      for (double x = 0; x <= w + 10; x += 10) {
-        path.lineTo(x, edge(x));
+  void dots(Size size, double t, void Function(double, double, double) out) {
+    const gap = 18.0;
+    for (double y = gap / 2; y < size.height; y += gap) {
+      for (double x = gap / 2; x < size.width; x += gap) {
+        final bend = math.sin(y * 0.008 + t * 0.35) * 1.6;
+        final w = math.sin(x * 0.011 + y * 0.004 - t * 1.1 + bend);
+        final w2 = math.sin(x * 0.004 - y * 0.009 + t * 0.6);
+        final v = math.pow((w * 0.7 + w2 * 0.3 + 1) / 2, 3).toDouble();
+        // Gentle bob so the grid itself undulates.
+        out(x, y + math.sin(x * 0.02 - t * 1.4) * 3 * v, v);
       }
-      for (double x = w + 10; x >= -10; x -= 10) {
-        path.lineTo(x, edge(x) - height * (0.75 + 0.25 * math.sin(x * 0.007 + t * 0.4 + i)));
+    }
+  }
+}
+
+/// Rings spreading from slowly wandering points, like rain on a pond.
+class _DotRipplesPainter extends _DotPainter {
+  _DotRipplesPainter(super.time, super.colors);
+
+  @override
+  void dots(Size size, double t, void Function(double, double, double) out) {
+    const gap = 16.0;
+    final sources = [
+      for (var i = 0; i < 3; i++)
+        Offset(
+          size.width * (0.5 + 0.38 * math.sin(t * 0.07 + i * 2.1)),
+          size.height * (0.5 + 0.36 * math.cos(t * 0.05 + i * 1.7)),
+        ),
+    ];
+    for (double y = gap / 2; y < size.height; y += gap) {
+      for (double x = gap / 2; x < size.width; x += gap) {
+        var v = 0.0;
+        for (final s in sources) {
+          final d = (Offset(x, y) - s).distance;
+          v += math.max(0, math.sin(d * 0.045 - t * 2.2)) * math.exp(-d * 0.0035);
+        }
+        out(x, y, (v * 0.85).clamp(0.0, 1.0));
       }
-      path.close();
-      final pulse = 0.75 + 0.25 * math.sin(t * 0.5 + i * 2);
-      canvas.drawPath(
-        path,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [
-              color.withValues(alpha: 0),
-              color.withValues(alpha: 0.42 * pulse),
-              color.withValues(alpha: 0.10 * pulse),
-              color.withValues(alpha: 0),
-            ],
-            stops: const [0, 0.18, 0.6, 1],
-          ).createShader(Rect.fromLTRB(0, baseY - height - h * 0.09, w, baseY + h * 0.09))
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
-      );
     }
   }
-
-  @override
-  bool shouldRepaint(_AuroraPainter old) => old.palette != palette;
 }
 
-/// Softly glowing motes rising and swaying.
-class _ParticlesPainter extends CustomPainter {
-  _ParticlesPainter(this.time, this.palette) : super(repaint: time);
-
-  final ValueNotifier<double> time;
-  final List<Color> palette;
-
-  static final _seeds = () {
-    final r = math.Random(5);
-    return List.generate(
-      64,
-      (_) => (r.nextDouble(), r.nextDouble(), 8 + r.nextDouble() * 22, 1 + r.nextDouble() * 2.6, r.nextDouble() * 10, r.nextInt(4)),
-    );
-  }();
+/// A rolling sea of dots seen in perspective.
+class _DotTerrainPainter extends _DotPainter {
+  _DotTerrainPainter(super.time, super.colors);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final t = time.value;
-    final w = size.width, h = size.height;
-    final glow = Paint();
-    final core = Paint();
-    for (final (sx, sy, speed, r, phase, ci) in _seeds) {
-      final y = (sy * (h + 40) - t * speed) % (h + 40) - 20;
-      final x = sx * w + math.sin(t * 0.35 + phase) * 24;
-      final a = 0.45 + 0.4 * math.sin(t * 0.9 + phase * 3);
-      final c = palette[ci];
-      glow.color = c.withValues(alpha: a * 0.18);
-      core.color = Color.lerp(c, Colors.white, 0.4)!.withValues(alpha: a);
-      canvas.drawCircle(Offset(x, y), r * 4, glow);
-      canvas.drawCircle(Offset(x, y), r, core);
+  double diameter(int b) => 0.8 + b * 0.55;
+
+  @override
+  void dots(Size size, double t, void Function(double, double, double) out) {
+    final cx = size.width / 2;
+    final horizon = size.height * 0.42;
+    final focal = size.height * 0.9;
+    const rows = 44, cols = 70;
+    // Rows scroll toward the viewer.
+    final scroll = (t * 0.35) % 1;
+    for (var r = 0; r < rows; r++) {
+      final z = 1.0 + (r + 1 - scroll) * 0.45; // depth
+      final fade = (1 - (z - 1) / (rows * 0.45)).clamp(0.0, 1.0);
+      for (var c = 0; c < cols; c++) {
+        final wx = (c - cols / 2) * 0.32;
+        final h = math.sin(wx * 0.7 + t * 0.8) * math.cos((z + t * 0.35) * 0.9) * 0.55 +
+            math.sin(wx * 0.23 - z * 0.4 + t * 0.5) * 0.35;
+        final sx = cx + wx / z * focal * 0.5;
+        if (sx < -10 || sx > size.width + 10) continue;
+        final sy = horizon + (1.4 - h) / z * focal * 0.32;
+        final v = fade * (0.35 + 0.65 * ((h + 0.9) / 1.8).clamp(0.0, 1.0));
+        out(sx, sy, v * fade);
+      }
     }
-  }
-
-  @override
-  bool shouldRepaint(_ParticlesPainter old) => old.palette != palette;
-}
-
-/// The scenery, darkened so foreground text stays readable.
-class _DimmedScene extends ScenePainter {
-  _DimmedScene(SceneKind kind, ValueNotifier<double> time) : super(kind: kind, time: time);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    super.paint(canvas, size);
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black.withValues(alpha: 0.35));
   }
 }

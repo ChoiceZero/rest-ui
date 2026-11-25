@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:rest_ui/services/timers.dart';
 import 'package:rest_ui/services/weather.dart';
 import 'package:rest_ui/settings/settings.dart';
 import 'package:rest_ui/standby/tool_pages.dart';
+import 'package:rest_ui/ui/effects.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Boots the whole app with [initial] settings; returns the controller and
@@ -27,9 +30,8 @@ Future<(SettingsController, Future<void> Function())> _boot(
   final clock = ClockTicker();
   final weather = WeatherService(settings);
   final battery = BatteryService();
-  final media = MediaService();
+  final media = MediaService(backend: _FakeMedia());
   final chime = Chime(settings);
-  final player = PlayerService(settings);
   final countdown = CountdownService(settings, chime);
   final stopwatch = StopwatchService();
   final pomodoro = PomodoroService(settings, chime);
@@ -44,7 +46,6 @@ Future<(SettingsController, Future<void> Function())> _boot(
     weather: weather,
     battery: battery,
     media: media,
-    player: player,
     countdown: countdown,
     stopwatch: stopwatch,
     pomodoro: pomodoro,
@@ -56,12 +57,43 @@ Future<(SettingsController, Future<void> Function())> _boot(
     settings,
     () async {
       await tester.pumpWidget(const SizedBox());
-      for (final d in [clock, weather, battery, media, player, countdown, stopwatch, pomodoro]) {
+      for (final d in [clock, weather, battery, media, countdown, stopwatch, pomodoro]) {
         d.dispose();
       }
       chime.dispose();
     },
   );
+}
+
+/// Plays a fixed track so the Now playing page has content.
+class _FakeMedia implements MediaBackend {
+  final _events = StreamController<Map<Object?, Object?>>.broadcast();
+
+  @override
+  Stream<Map<Object?, Object?>> get updates => _events.stream;
+
+  @override
+  Future<bool> hasAccess() async => true;
+
+  @override
+  Future<void> refresh() async => _events.add({
+        'access': true,
+        'session': {
+          'title': 'Night Drive',
+          'artist': 'Test Artist',
+          'appName': 'Music',
+          'playing': true,
+          'position': 30000,
+          'duration': 200000,
+          'canSeek': true,
+        },
+      });
+
+  @override
+  Future<void> command(String method, [Object? argument]) async {}
+
+  @override
+  void dispose() => _events.close();
 }
 
 /// Background effects animate forever, so pump fixed time instead of settling.
@@ -134,7 +166,7 @@ void main() {
     expect(find.text('Choose a look'), findsOneWidget);
     expect(find.text('Rest UI'), findsNothing);
 
-    settings.update((s) => s.copyWith(backgroundFx: BackgroundFx.aurora));
+    settings.update((s) => s.copyWith(backgroundFx: BackgroundFx.dotTerrain));
     await _settle(tester);
     expect(find.text('Choose a look'), findsOneWidget);
     await teardown();
@@ -170,5 +202,42 @@ void main() {
     await _settle(tester);
     expect(find.byTooltip('Resume'), findsOneWidget);
     await teardown();
+  });
+
+  for (final t in PageTransition.values) {
+    testWidgets('${t.name} transition renders mid-swipe', (tester) async {
+      final (_, teardown) = await _boot(
+        tester,
+        Settings(setupDone: true, pageTransition: t, pages: const [StandbyPage.clock, StandbyPage.nowPlaying]),
+        sizes['landscape']!,
+      );
+      final gesture = await tester.startGesture(tester.getCenter(find.byType(PageView).first));
+      await gesture.moveBy(const Offset(-40, 0)); // claims the drag
+      await gesture.moveBy(const Offset(-250, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull); // mid-transition frame
+      await gesture.moveBy(const Offset(-300, 0));
+      await gesture.up();
+      await _settle(tester);
+      expect(find.text('Night Drive'), findsOneWidget);
+      await teardown();
+    });
+  }
+
+  testWidgets('now playing shows the device session', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.nowPlaying]),
+      sizes['landscape']!,
+    );
+    expect(find.text('Night Drive'), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    await teardown();
+  });
+
+  test('background effect labels cover every option', () {
+    for (final fx in BackgroundFx.values) {
+      expect(fx.label, isNotEmpty);
+    }
   });
 }

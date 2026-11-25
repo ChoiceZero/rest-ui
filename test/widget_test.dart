@@ -33,4 +33,16 @@ void main() {
     expect(skyFromCode(75), Sky.snow);
     expect(skyFromCode(95), Sky.storm);
   });
+
+  test('settings from older versions migrate to their replacements', () {
+    final s = Settings.fromJson({
+      'backgroundFx': 'waves',
+      'pages': ['widgets', 'player', 'scenery'],
+      'scene': 'mountains',
+      'volume': 0.5,
+    });
+    expect(s.backgroundFx, BackgroundFx.dotWaves);
+    expect(s.pages, [StandbyPage.widgets, StandbyPage.nowPlaying, StandbyPage.scenery]);
+    expect(s.scenePhoto, isNull);
+  });
 }
