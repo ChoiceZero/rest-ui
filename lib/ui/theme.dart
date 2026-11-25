@@ -7,9 +7,12 @@ import '../settings/settings.dart';
 /// widget rebuilds when the visual style changes.
 @immutable
 class RestTheme extends ThemeExtension<RestTheme> {
-  const RestTheme({required this.style, required this.clockFont});
+  const RestTheme({required this.style, required this.clockFont, this.translucent = false});
 
   final UiStyle style;
+
+  /// Let an animated background show through Material panels.
+  final bool translucent;
 
   /// Text style used for big clock numerals.
   final TextStyle clockFont;
@@ -19,15 +22,18 @@ class RestTheme extends ThemeExtension<RestTheme> {
   static RestTheme of(BuildContext context) => Theme.of(context).extension<RestTheme>()!;
 
   @override
-  RestTheme copyWith({UiStyle? style, TextStyle? clockFont}) =>
-      RestTheme(style: style ?? this.style, clockFont: clockFont ?? this.clockFont);
+  RestTheme copyWith({UiStyle? style, TextStyle? clockFont, bool? translucent}) => RestTheme(
+        style: style ?? this.style,
+        clockFont: clockFont ?? this.clockFont,
+        translucent: translucent ?? this.translucent,
+      );
 
   @override
   RestTheme lerp(RestTheme? other, double t) => t < 0.5 || other == null ? this : other;
 }
 
 /// Builds the dark, OLED-friendly theme for the given style.
-ThemeData buildTheme({required ColorScheme scheme, required UiStyle style}) {
+ThemeData buildTheme({required ColorScheme scheme, required UiStyle style, bool translucent = false}) {
   final glass = style == UiStyle.glass;
   final colors = glass
       ? scheme.copyWith(
@@ -59,7 +65,7 @@ ThemeData buildTheme({required ColorScheme scheme, required UiStyle style}) {
       bodyColor: colors.onSurface,
       displayColor: colors.onSurface,
     ),
-    extensions: [RestTheme(style: style, clockFont: clockFont)],
+    extensions: [RestTheme(style: style, clockFont: clockFont, translucent: translucent)],
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
     }),

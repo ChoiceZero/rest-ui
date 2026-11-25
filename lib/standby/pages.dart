@@ -41,11 +41,12 @@ class WidgetsPage extends StatelessWidget {
         child: OrientationBuilder(builder: (context, orientation) {
           final landscape = orientation == Orientation.landscape;
           final children = [
-            Expanded(flex: landscape ? 5 : 1, child: SmartStack(children: clocks)),
+            Expanded(flex: landscape ? 5 : 1, child: SmartStack(motion: settings.motion, children: clocks)),
             const SizedBox(width: 16, height: 16),
             Expanded(
               flex: landscape ? 4 : 1,
               child: SmartStack(
+                motion: settings.motion,
                 // Music jumps to the front when something starts playing.
                 focusIndex: _isAndroidApp ? 1 : null,
                 focusWhen: _isAndroidApp ? AppScope.of(context).media : null,
@@ -62,9 +63,12 @@ class WidgetsPage extends StatelessWidget {
 
 /// A vertically swipeable stack of cards with a small side indicator.
 class SmartStack extends StatefulWidget {
-  const SmartStack({super.key, required this.children, this.focusIndex, this.focusWhen});
+  const SmartStack({super.key, required this.children, this.focusIndex, this.focusWhen, this.motion = true});
 
   final List<Widget> children;
+
+  /// Cards shrink and fade as they scroll away.
+  final bool motion;
 
   /// When [focusWhen] reports playback starting, scroll to this card.
   final int? focusIndex;
@@ -118,8 +122,27 @@ class _SmartStackState extends State<SmartStack> {
         scrollDirection: Axis.vertical,
         onPageChanged: (i) => setState(() => _index = i),
         children: [
-          for (final child in widget.children)
-            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: child),
+          for (var i = 0; i < widget.children.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: !widget.motion
+                  ? widget.children[i]
+                  : AnimatedBuilder(
+                      animation: _controller,
+                      child: widget.children[i],
+                      builder: (context, child) {
+                        var page = i.toDouble();
+                        if (_controller.hasClients && _controller.position.haveDimensions) {
+                          page = _controller.page ?? page;
+                        }
+                        final d = (page - i).abs().clamp(0.0, 1.0);
+                        return Opacity(
+                          opacity: 1 - d * 0.6,
+                          child: Transform.scale(scale: 1 - d * 0.14, child: child),
+                        );
+                      },
+                    ),
+            ),
         ],
       ),
       if (widget.children.length > 1)

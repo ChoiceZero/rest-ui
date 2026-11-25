@@ -35,7 +35,8 @@ Version: $version
 Section: utils
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0
+Depends: libgtk-3-0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0
+Recommends: gstreamer1.0-plugins-good, gstreamer1.0-libav, zenity
 Maintainer: Rest UI <noreply@github.com>
 Homepage: https://github.com/ChoiceZero/rest-ui
 Description: Always-on StandBy-style clock and weather display

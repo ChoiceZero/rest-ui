@@ -37,8 +37,9 @@ class DigitalClock extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text(
+                RollingText(
                   formatTime(now, use24h: settings.use24h),
+                  animate: settings.motion,
                   style: rest.clockFont.copyWith(
                     fontSize: 200,
                     height: 1,
@@ -47,8 +48,9 @@ class DigitalClock extends StatelessWidget {
                   ),
                 ),
                 if (settings.showSeconds)
-                  Text(
+                  RollingText(
                     DateFormat(':ss').format(now),
+                    animate: settings.motion,
                     style: rest.clockFont.copyWith(
                       fontSize: 72,
                       color: secondary,

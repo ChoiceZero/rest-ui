@@ -34,6 +34,9 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 | Now playing + controls | ✓ | — |
 | Battery | ✓ | — |
 | Link to this repo | — | ✓ |
+| Radio & local audio player | ✓ | ✓ |
+| Timer, stopwatch, Pomodoro | ✓ | ✓ |
+| Scenery (live landscapes) | ✓ | ✓ |
 
 ## Pages
 
@@ -45,12 +48,30 @@ Tap anywhere to show the settings button.
   the front when playback starts.
 - **Clock**: one full-screen clock.
 - **Info**: the simple text-only view (the web build opens here first).
+- **Player**: internet radio (Radio Paradise, FIP, Nightride FM) or audio
+  files from your device.
+- **Timer**, **Stopwatch** (with laps) and **Pomodoro** (configurable
+  focus/break lengths). They keep running while you're on other pages: a pill
+  at the top shows what's active, and the timer page comes forward when it
+  rings.
+- **Scenery**: procedural mountains, dunes, sea or forest, with the sky, sun,
+  moon and stars following the real time of day.
+
+You can switch any page on or off in Settings → Pages. Tap the screen to show
+the page bar.
 
 ## Look
 
 Choose **Material** (Material 3, Android wallpaper colours, pure-black OLED
 background) or **Liquid glass** (frosted, saturated, refractive panels over
 slowly drifting colour fields). You can switch at any time in Settings.
+
+## Background & motion
+
+Animated backgrounds: **Waves**, **Aurora**, **Particles** or **Scenery**, or
+Off for a pure-black screen. They're capped at 30 fps. **Motion effects** adds
+rolling clock digits and 3D depth transitions between pages. Both are
+toggleable in setup and Settings.
 
 ## OLED burn-in protection
 
@@ -67,6 +88,9 @@ You can turn this on during setup or in Settings.
 - **Location** (approximate) for the weather. You can pick a city instead.
 - **Notification access** to read and control the active media session
   (`MediaListenerService`).
+
+On Linux, the player needs GStreamer: `gstreamer1.0-plugins-good` for MP3
+and `gstreamer1.0-libav` for AAC.
 
 ## Build
 

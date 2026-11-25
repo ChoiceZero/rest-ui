@@ -4,6 +4,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../app_scope.dart';
+import '../settings/settings.dart';
+import 'effects.dart';
 import 'theme.dart';
 
 /// A rounded content container: a tonal Material surface, or frosted
@@ -30,9 +33,10 @@ class RestPanel extends StatelessWidget {
       return Glass(radius: radius, tint: tint, child: Padding(padding: padding, child: child));
     }
     final scheme = Theme.of(context).colorScheme;
-    final color = tint == null
+    var color = tint == null
         ? scheme.surfaceContainer
         : Color.alphaBlend(tint!.withValues(alpha: 0.18), scheme.surfaceContainer);
+    if (RestTheme.of(context).translucent) color = color.withValues(alpha: 0.78);
     return Material(
       color: color,
       borderRadius: BorderRadius.circular(radius),
@@ -270,20 +274,36 @@ class RestButton extends StatelessWidget {
   }
 }
 
-/// Full-screen backdrop: pure black for Material (OLED pixels off), or
-/// slowly drifting colour fields for glass to refract.
+/// Full-screen backdrop: pure black for Material (OLED pixels off), drifting
+/// colour fields for glass to refract, plus the optional animated effect.
+///
+/// The [child] always sits at the same place in the tree, so switching style
+/// or effect never rebuilds (and resets) the screen on top of it.
 class RestBackground extends StatelessWidget {
-  const RestBackground({super.key, required this.child});
+  const RestBackground({super.key, required this.child, this.effects = true});
 
   final Widget child;
 
+  /// Draw the animated background effect (off for small previews).
+  final bool effects;
+
   @override
   Widget build(BuildContext context) {
-    if (!RestTheme.of(context).glass) {
-      return ColoredBox(color: Colors.black, child: child);
-    }
+    final glass = RestTheme.of(context).glass;
+    final settings = AppScope.of(context).settings;
     return Stack(fit: StackFit.expand, children: [
-      const RepaintBoundary(child: _DriftingBlobs()),
+      ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) {
+          final s = settings.value;
+          final fx = effects ? s.backgroundFx : BackgroundFx.off;
+          return Stack(fit: StackFit.expand, children: [
+            const ColoredBox(color: Colors.black),
+            if (glass) const RepaintBoundary(child: _DriftingBlobs()),
+            if (fx != BackgroundFx.off) FxLayer(fx: fx, scene: s.scene),
+          ]);
+        },
+      ),
       child,
     ]);
   }

@@ -66,6 +66,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               dynamicAvailable: DynamicColorAvailability.of(context),
                             ),
                           ]),
+                          SettingsSection(
+                            title: 'Background & motion',
+                            children: [BackgroundControls(controller: controller)],
+                          ),
+                          SettingsSection(title: 'Pages', children: [PagesControls(controller: controller)]),
                           SettingsSection(title: 'Clock', children: [
                             ControlTile(
                               icon: Icons.schedule_rounded,
@@ -112,6 +117,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           SettingsSection(
                             title: 'OLED burn-in protection',
                             children: [BurnInControls(controller: controller)],
+                          ),
+                          SettingsSection(
+                            title: 'Timer & Pomodoro',
+                            children: [TimerControls(controller: controller)],
                           ),
                           SettingsSection(title: 'Weather', children: [
                             LocationTile(controller: controller),

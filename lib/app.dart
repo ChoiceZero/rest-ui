@@ -29,15 +29,16 @@ class RestApp extends StatefulWidget {
 }
 
 class _RestAppState extends State<RestApp> {
-  (Color, UiStyle)? _themeKey;
+  (Color, UiStyle, bool)? _themeKey;
   ThemeData? _theme;
 
-  ThemeData _themeFor(Color seed, UiStyle style) {
-    if (_themeKey != (seed, style)) {
-      _themeKey = (seed, style);
+  ThemeData _themeFor(Color seed, UiStyle style, bool translucent) {
+    if (_themeKey != (seed, style, translucent)) {
+      _themeKey = (seed, style, translucent);
       _theme = buildTheme(
         scheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
         style: style,
+        translucent: translucent,
       );
     }
     return _theme!;
@@ -58,7 +59,7 @@ class _RestAppState extends State<RestApp> {
             child: MaterialApp(
               title: 'Rest UI',
               debugShowCheckedModeBanner: false,
-              theme: _themeFor(seed, s.uiStyle),
+              theme: _themeFor(seed, s.uiStyle, s.backgroundFx != BackgroundFx.off),
               themeMode: ThemeMode.dark,
               scrollBehavior: const _AllPointersScrollBehavior(),
               home: AnimatedSwitcher(
