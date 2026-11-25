@@ -4,8 +4,6 @@
 
 [![CI](https://github.com/ChoiceZero/rest-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/ChoiceZero/rest-ui/actions/workflows/ci.yml)
 [![Deploy web](https://github.com/ChoiceZero/rest-ui/actions/workflows/pages.yml/badge.svg)](https://github.com/ChoiceZero/rest-ui/actions/workflows/pages.yml)
-[![Latest release](https://img.shields.io/github/v/release/ChoiceZero/rest-ui?sort=semver)](https://github.com/ChoiceZero/rest-ui/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/ChoiceZero/rest-ui/total)](https://github.com/ChoiceZero/rest-ui/releases)
 [![Web app](https://img.shields.io/badge/web-choicezero.github.io%2Frest--ui-4285F4?logo=googlechrome&logoColor=white)](https://choicezero.github.io/rest-ui/)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Web%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-555)
 ![Built with Flutter](https://img.shields.io/badge/built%20with-Flutter-02569B?logo=flutter&logoColor=white)
