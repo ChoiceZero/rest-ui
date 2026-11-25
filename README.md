@@ -2,12 +2,31 @@
 
 # Rest UI
 
+[![CI](https://github.com/ChoiceZero/rest-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/ChoiceZero/rest-ui/actions/workflows/ci.yml)
+[![Deploy web](https://github.com/ChoiceZero/rest-ui/actions/workflows/pages.yml/badge.svg)](https://github.com/ChoiceZero/rest-ui/actions/workflows/pages.yml)
+[![Latest release](https://img.shields.io/github/v/release/ChoiceZero/rest-ui?sort=semver)](https://github.com/ChoiceZero/rest-ui/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ChoiceZero/rest-ui/total)](https://github.com/ChoiceZero/rest-ui/releases)
+[![Web app](https://img.shields.io/badge/web-choicezero.github.io%2Frest--ui-4285F4?logo=googlechrome&logoColor=white)](https://choicezero.github.io/rest-ui/)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Web%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-555)
+![Built with Flutter](https://img.shields.io/badge/built%20with-Flutter-02569B?logo=flutter&logoColor=white)
+
 A StandBy-style always-on display for Android, with a lighter version for the
 web and desktop. It's built with Flutter, so all of them come from one codebase.
 
-**[Open the web version](https://choicezero.github.io/rest-ui/)** ·
+**🌐 Website: [choicezero.github.io/rest-ui](https://choicezero.github.io/rest-ui/)** ·
 **[Download a release](https://github.com/ChoiceZero/rest-ui/releases/latest)**
 (Android APK, Windows installer, macOS DMG, Linux .deb / .tar.gz)
+
+<a href="https://buymeacoffee.com/choicezero"><img src="docs/bmc-button.png" height="44" alt="Buy me a coffee"></a>
+
+## Screenshots
+
+| Material | Liquid glass |
+|---|---|
+| ![Widgets page, Material style](docs/screenshots/widgets-material.png) | ![Widgets page, Liquid glass style](docs/screenshots/widgets-glass.png) |
+| ![Info page, Material style](docs/screenshots/info.png) | ![Full-screen analog clock, Liquid glass style](docs/screenshots/clock-glass.png) |
+
+## Features
 
 | | Android app | Web & desktop |
 |---|---|---|
@@ -82,3 +101,9 @@ Android release signing reads `android/key.properties`, which is git-ignored.
 CI writes that file from the `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`
 repository secrets. Without them, release builds fall back to a debug key.
+
+## Support
+
+If Rest UI is useful to you, you can support its development:
+
+<a href="https://buymeacoffee.com/choicezero"><img src="docs/bmc-button.png" height="44" alt="Buy me a coffee"></a>
