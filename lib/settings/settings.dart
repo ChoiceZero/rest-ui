@@ -11,13 +11,17 @@ enum ClockFace { digital, analog }
 enum TempUnit { celsius, fahrenheit }
 
 /// Animated layer drawn behind every page.
-enum BackgroundFx { off, waves, aurora, particles, scenery }
+enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, photo }
 
-/// Procedural landscapes for the scenery page and background.
-enum SceneKind { mountains, dunes, sea, forest }
+/// How one standby page hands over to the next while swiping.
+enum PageTransition { slide, fade, zoom, depth, cube, stack }
 
 /// Swipeable standby pages, in display order.
-enum StandbyPage { widgets, clock, info, player, timer, stopwatch, pomodoro, scenery }
+enum StandbyPage { widgets, clock, info, nowPlaying, timer, stopwatch, pomodoro, scenery }
+
+/// Names used by earlier versions, mapped to their replacements.
+const _legacyFx = {'waves': 'dotWaves', 'particles': 'dotRipples', 'aurora': 'dotTerrain', 'scenery': 'photo'};
+const _legacyPages = {'player': 'nowPlaying'};
 
 /// Accent used when the platform has no dynamic (wallpaper) colours.
 const accentSeeds = <int>[
@@ -67,10 +71,11 @@ class Settings {
     this.checkerCell = 1,
     this.invertMinutes = 5,
     this.pixelShift = true,
-    this.backgroundFx = BackgroundFx.waves,
+    this.backgroundFx = BackgroundFx.dotWaves,
+    this.pageTransition = PageTransition.depth,
     this.motion = true,
     this.pages = StandbyPage.values,
-    this.scene = SceneKind.mountains,
+    this.scenePhoto,
     this.sounds = true,
     this.timerMinutes = 5,
     this.pomodoroFocus = 25,
@@ -78,8 +83,6 @@ class Settings {
     this.pomodoroLong = 15,
     this.pomodoroRounds = 4,
     this.pomodoroAutoStart = true,
-    this.volume = 0.8,
-    this.stationId,
   });
 
   /// Onboarding has been completed at least once.
@@ -114,13 +117,15 @@ class Settings {
   final bool pixelShift;
 
   final BackgroundFx backgroundFx;
+  final PageTransition pageTransition;
 
   /// Animated clock digits and page transitions.
   final bool motion;
 
   /// Enabled pages, always in [StandbyPage] order and never empty.
   final List<StandbyPage> pages;
-  final SceneKind scene;
+  /// Scenery photo id; `null` picks one to suit the time of day.
+  final String? scenePhoto;
 
   /// Chimes for timers and Pomodoro.
   final bool sounds;
@@ -132,12 +137,6 @@ class Settings {
   /// Focus sessions before a long break.
   final int pomodoroRounds;
   final bool pomodoroAutoStart;
-
-  /// Built-in player volume, 0–1.
-  final double volume;
-
-  /// Last radio station played in the built-in player.
-  final String? stationId;
 
   Settings copyWith({
     bool? setupDone,
@@ -156,9 +155,10 @@ class Settings {
     int? invertMinutes,
     bool? pixelShift,
     BackgroundFx? backgroundFx,
+    PageTransition? pageTransition,
     bool? motion,
     List<StandbyPage>? pages,
-    SceneKind? scene,
+    String? Function()? scenePhoto,
     bool? sounds,
     int? timerMinutes,
     int? pomodoroFocus,
@@ -166,8 +166,6 @@ class Settings {
     int? pomodoroLong,
     int? pomodoroRounds,
     bool? pomodoroAutoStart,
-    double? volume,
-    String? Function()? stationId,
   }) {
     return Settings(
       setupDone: setupDone ?? this.setupDone,
@@ -186,9 +184,10 @@ class Settings {
       invertMinutes: invertMinutes ?? this.invertMinutes,
       pixelShift: pixelShift ?? this.pixelShift,
       backgroundFx: backgroundFx ?? this.backgroundFx,
+      pageTransition: pageTransition ?? this.pageTransition,
       motion: motion ?? this.motion,
       pages: pages == null ? this.pages : _normalizePages(pages),
-      scene: scene ?? this.scene,
+      scenePhoto: scenePhoto != null ? scenePhoto() : this.scenePhoto,
       sounds: sounds ?? this.sounds,
       timerMinutes: timerMinutes ?? this.timerMinutes,
       pomodoroFocus: pomodoroFocus ?? this.pomodoroFocus,
@@ -196,8 +195,6 @@ class Settings {
       pomodoroLong: pomodoroLong ?? this.pomodoroLong,
       pomodoroRounds: pomodoroRounds ?? this.pomodoroRounds,
       pomodoroAutoStart: pomodoroAutoStart ?? this.pomodoroAutoStart,
-      volume: volume ?? this.volume,
-      stationId: stationId != null ? stationId() : this.stationId,
     );
   }
 
@@ -218,9 +215,10 @@ class Settings {
         'invertMinutes': invertMinutes,
         'pixelShift': pixelShift,
         'backgroundFx': backgroundFx.name,
+        'pageTransition': pageTransition.name,
         'motion': motion,
         'pages': [for (final p in pages) p.name],
-        'scene': scene.name,
+        'scenePhoto': scenePhoto,
         'sounds': sounds,
         'timerMinutes': timerMinutes,
         'pomodoroFocus': pomodoroFocus,
@@ -228,8 +226,6 @@ class Settings {
         'pomodoroLong': pomodoroLong,
         'pomodoroRounds': pomodoroRounds,
         'pomodoroAutoStart': pomodoroAutoStart,
-        'volume': volume,
-        'stationId': stationId,
       };
 
   factory Settings.fromJson(Map<String, Object?> j) {
@@ -241,7 +237,8 @@ class Settings {
 
     E pickEnum<E extends Enum>(String key, List<E> values, E fallback) {
       final v = j[key];
-      return values.where((e) => e.name == v).firstOrNull ?? fallback;
+      final name = key == 'backgroundFx' ? _legacyFx[v] ?? v : v;
+      return values.where((e) => e.name == name).firstOrNull ?? fallback;
     }
 
     return Settings(
@@ -261,12 +258,13 @@ class Settings {
       invertMinutes: pick('invertMinutes', d.invertMinutes).clamp(1, 60),
       pixelShift: pick('pixelShift', d.pixelShift),
       backgroundFx: pickEnum('backgroundFx', BackgroundFx.values, d.backgroundFx),
+      pageTransition: pickEnum('pageTransition', PageTransition.values, d.pageTransition),
       motion: pick('motion', d.motion),
       pages: _normalizePages([
         for (final name in (j['pages'] is List ? j['pages'] as List : StandbyPage.values.map((p) => p.name)))
-          ...StandbyPage.values.where((p) => p.name == name),
+          ...StandbyPage.values.where((p) => p.name == (_legacyPages[name] ?? name)),
       ]),
-      scene: pickEnum('scene', SceneKind.values, d.scene),
+      scenePhoto: j['scenePhoto'] as String?,
       sounds: pick('sounds', d.sounds),
       timerMinutes: pick('timerMinutes', d.timerMinutes).clamp(1, 180),
       pomodoroFocus: pick('pomodoroFocus', d.pomodoroFocus).clamp(1, 120),
@@ -274,8 +272,6 @@ class Settings {
       pomodoroLong: pick('pomodoroLong', d.pomodoroLong).clamp(1, 60),
       pomodoroRounds: pick('pomodoroRounds', d.pomodoroRounds).clamp(1, 12),
       pomodoroAutoStart: pick('pomodoroAutoStart', d.pomodoroAutoStart),
-      volume: (pick<num>('volume', d.volume)).toDouble().clamp(0.0, 1.0),
-      stationId: j['stationId'] as String?,
     );
   }
 

@@ -44,7 +44,7 @@ dependencies:
   google_fonts: ^8.2.1
   intl: ^0.20.3
   audioplayers: ^6.7.1
-  file_picker: ^13.4.1
+  dbus: ^0.7.15
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +69,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
+    - assets/scenery/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

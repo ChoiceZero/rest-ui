@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// What the active media session on the device is playing.
+import 'media_platform.dart';
+
+/// What the device's active media session is playing.
 @immutable
 class NowPlaying {
   const NowPlaying({
@@ -15,16 +17,20 @@ class NowPlaying {
     required this.durationMs,
     required this.speed,
     required this.updatedAt,
+    this.album = '',
     this.art,
+    this.canSeek = false,
   });
 
   final String title;
   final String artist;
+  final String album;
   final String appName;
   final bool playing;
   final int positionMs;
   final int durationMs;
   final double speed;
+  final bool canSeek;
 
   /// Wall-clock time [positionMs] was sampled at, for interpolation.
   final DateTime updatedAt;
@@ -38,56 +44,112 @@ class NowPlaying {
     return Duration(milliseconds: ms);
   }
 
-  static NowPlaying? fromMap(Object? raw) {
+  /// Parses the map sent by the native bridges. [previousArt] is reused when
+  /// the bridge only sends an `artKey` for unchanged artwork.
+  static NowPlaying? fromMap(Object? raw, {(String, Uint8List)? previousArt}) {
     if (raw is! Map) return null;
+    var art = raw['art'] as Uint8List?;
+    final artKey = raw['artKey'] as String?;
+    if (art == null && artKey != null && previousArt?.$1 == artKey) art = previousArt!.$2;
     return NowPlaying(
       title: (raw['title'] as String?) ?? '',
       artist: (raw['artist'] as String?) ?? '',
+      album: (raw['album'] as String?) ?? '',
       appName: (raw['appName'] as String?) ?? '',
       playing: raw['playing'] == true,
       positionMs: (raw['position'] as num?)?.toInt() ?? 0,
       durationMs: (raw['duration'] as num?)?.toInt() ?? 0,
       speed: (raw['speed'] as num?)?.toDouble() ?? 1,
+      canSeek: raw['canSeek'] == true,
       updatedAt: DateTime.now(),
-      art: raw['art'] as Uint8List?,
+      art: art,
     );
   }
 }
 
-/// Reads and controls the device's active media session via a native
-/// NotificationListenerService (needs "Notification access").
-class MediaService extends ChangeNotifier {
-  MediaService() {
-    if (!supported) return;
-    _sub = _events.receiveBroadcastStream().listen(_onEvent, onError: (_) {});
-    checkAccess();
-  }
+/// A source of the device's now-playing state.
+abstract class MediaBackend {
+  /// Emits `{access: bool, session: Map?}` like the native bridges.
+  Stream<Map<Object?, Object?>> get updates;
+  Future<bool> hasAccess();
+  Future<void> refresh();
+  Future<void> command(String method, [Object? argument]);
+  void dispose();
+}
 
+/// Android (NotificationListenerService) and Windows (System Media
+/// Transport Controls) share this channel contract.
+class ChannelMediaBackend implements MediaBackend {
   static const _method = MethodChannel('rest_ui/media');
   static const _events = EventChannel('rest_ui/media/events');
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  @override
+  Stream<Map<Object?, Object?>> get updates =>
+      _events.receiveBroadcastStream().where((e) => e is Map).cast<Map<Object?, Object?>>();
 
-  StreamSubscription<dynamic>? _sub;
+  @override
+  Future<bool> hasAccess() async => await _method.invokeMethod<bool>('hasAccess') ?? false;
+
+  @override
+  Future<void> refresh() => _method.invokeMethod('refresh');
+
+  @override
+  Future<void> command(String method, [Object? argument]) => _method.invokeMethod(method, argument);
+
+  @override
+  void dispose() {}
+}
+
+/// Reads and controls whatever is playing on the device: Android via
+/// notification access, Windows via the system media controls, Linux via
+/// MPRIS. Browsers and macOS can't see other apps' playback.
+class MediaService extends ChangeNotifier {
+  MediaService({MediaBackend? backend}) : _backend = backend ?? platformMediaBackend() {
+    final backend = _backend;
+    if (backend == null) return;
+    _sub = backend.updates.listen(_onEvent, onError: (_) {});
+    checkAccess();
+  }
+
+  final MediaBackend? _backend;
+
+  /// Platforms where another app's playback can be read and controlled.
+  bool get supported => _backend != null;
+
+  /// Android needs the user to grant notification access; elsewhere it's
+  /// implicit.
+  bool get needsAccessGrant => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  StreamSubscription<Object?>? _sub;
+  bool _disposed = false;
   bool hasAccess = false;
   NowPlaying? nowPlaying;
+  (String, Uint8List)? _art;
 
-  void _onEvent(dynamic event) {
-    if (event is! Map) return;
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void _onEvent(Map<Object?, Object?> event) {
     hasAccess = event['access'] == true;
-    nowPlaying = NowPlaying.fromMap(event['session']);
-    notifyListeners();
+    final session = event['session'];
+    nowPlaying = NowPlaying.fromMap(session, previousArt: _art);
+    final key = session is Map ? session['artKey'] as String? : null;
+    final art = nowPlaying?.art;
+    _art = key != null && art != null ? (key, art) : null;
+    _notify();
   }
 
   Future<void> checkAccess() async {
-    if (!supported) return;
+    final backend = _backend;
+    if (backend == null) return;
     try {
-      final access = await _method.invokeMethod<bool>('hasAccess') ?? false;
+      final access = await backend.hasAccess();
       if (access != hasAccess) {
         hasAccess = access;
-        notifyListeners();
+        _notify();
       }
-      if (access) await _method.invokeMethod('refresh');
+      if (access) await backend.refresh();
     } on Exception catch (_) {}
   }
 
@@ -95,17 +157,19 @@ class MediaService extends ChangeNotifier {
   Future<void> toggle() => _call('toggle');
   Future<void> next() => _call('next');
   Future<void> previous() => _call('previous');
+  Future<void> seek(Duration to) => _call('seek', to.inMilliseconds);
 
-  Future<void> _call(String method) async {
-    if (!supported) return;
+  Future<void> _call(String method, [Object? argument]) async {
     try {
-      await _method.invokeMethod(method);
+      await _backend?.command(method, argument);
     } on Exception catch (_) {}
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _sub?.cancel();
+    _backend?.dispose();
     super.dispose();
   }
 }

@@ -232,7 +232,7 @@ class MusicCard extends StatelessWidget {
 
   Widget _content(BuildContext context, MediaService media) {
     final scheme = Theme.of(context).colorScheme;
-    if (!media.hasAccess) {
+    if (!media.hasAccess && media.needsAccessGrant) {
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(Icons.music_note_rounded, size: 64, color: scheme.onSurfaceVariant),
         const SizedBox(height: 16),
@@ -356,106 +356,6 @@ class _Progress extends StatelessWidget {
           ]),
         ]);
       },
-    );
-  }
-}
-
-// ---------------------------------------------------------------- Calendar
-
-class CalendarCard extends StatelessWidget {
-  const CalendarCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = AppScope.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final glass = RestTheme.of(context).glass;
-    final accent = glass ? const Color(0xFFFF453A) : scheme.primary;
-    return RestPanel(
-      child: TickBuilder(
-        clock: scope.clock,
-        builder: (context, now) {
-          final first = DateTime(now.year, now.month, 1);
-          final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-          final lead = (first.weekday - DateTime.monday) % 7;
-          final cells = <int?>[
-            ...List.filled(lead, null),
-            for (var d = 1; d <= daysInMonth; d++) d,
-          ];
-          return Scaled(
-            size: _cardSize,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: 120,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  CardLabel(DateFormat('EEEE').format(now), color: accent),
-                  Text(
-                    '${now.day}',
-                    style: RestTheme.of(context).clockFont.copyWith(
-                          fontSize: 100,
-                          height: 1.05,
-                          color: scheme.onSurface,
-                        ),
-                  ),
-                  Text(DateFormat('MMMM').format(now),
-                      style: TextStyle(fontSize: 20, color: scheme.onSurfaceVariant)),
-                ]),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(children: [
-                  Row(children: [
-                    for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                      Expanded(
-                        child: Center(
-                          child: Text(d,
-                              style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
-                        ),
-                      ),
-                  ]),
-                  const SizedBox(height: 6),
-                  for (var row = 0; row * 7 < cells.length; row++)
-                    Row(children: [
-                      for (var col = 0; col < 7; col++)
-                        Expanded(
-                          child: SizedBox(
-                            height: 36,
-                            child: Builder(builder: (context) {
-                              final i = row * 7 + col;
-                              final day = i < cells.length ? cells[i] : null;
-                              if (day == null) return const SizedBox();
-                              final today = day == now.day;
-                              return Center(
-                                child: Container(
-                                  width: 32,
-                                  height: 32,
-                                  alignment: Alignment.center,
-                                  decoration: today
-                                      ? BoxDecoration(color: accent, shape: BoxShape.circle)
-                                      : null,
-                                  child: Text(
-                                    '$day',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: today ? FontWeight.w800 : FontWeight.w500,
-                                      color: today
-                                          ? (glass ? Colors.white : scheme.onPrimary)
-                                          : scheme.onSurface,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                    ]),
-                ]),
-              ),
-            ]),
-          );
-        },
-      ),
     );
   }
 }

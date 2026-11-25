@@ -27,12 +27,12 @@ class WidgetsPage extends StatelessWidget {
     ];
     if (settings.clockFace == ClockFace.analog) clocks.setAll(0, clocks.reversed.toList());
 
+    final media = AppScope.of(context).media.supported;
     final info = <Widget>[
       WeatherCard(onSetLocation: onSetLocation),
-      if (_isAndroidApp) const MusicCard(),
+      if (media) const MusicCard(),
       if (_isAndroidApp) const BatteryCard(),
-      const CalendarCard(),
-      if (!_isAndroidApp) const GetAppCard(),
+      if (kIsWeb) const GetAppCard(),
     ];
 
     return SafeArea(
@@ -48,8 +48,8 @@ class WidgetsPage extends StatelessWidget {
               child: SmartStack(
                 motion: settings.motion,
                 // Music jumps to the front when something starts playing.
-                focusIndex: _isAndroidApp ? 1 : null,
-                focusWhen: _isAndroidApp ? AppScope.of(context).media : null,
+                focusIndex: media ? 1 : null,
+                focusWhen: media ? AppScope.of(context).media : null,
                 children: info,
               ),
             ),
@@ -241,7 +241,7 @@ class InfoPage extends StatelessWidget {
             );
           },
         ),
-      if (_isAndroidApp)
+      if (scope.media.supported)
         ListenableBuilder(
           listenable: scope.media,
           builder: (context, _) {
@@ -254,7 +254,7 @@ class InfoPage extends StatelessWidget {
             );
           },
         ),
-      if (!_isAndroidApp)
+      if (kIsWeb)
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: TextButton.icon(

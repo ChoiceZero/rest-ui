@@ -22,7 +22,7 @@ import java.io.ByteArrayOutputStream
  * Bridges the device's active media session to Flutter.
  *
  * Method channel `rest_ui/media`: hasAccess, openAccessSettings, refresh,
- * toggle, next, previous.
+ * toggle, next, previous, seek(ms).
  * Event channel `rest_ui/media/events`: `{access: Boolean, session: Map?}`.
  */
 class MediaBridge(
@@ -93,6 +93,10 @@ class MediaBridge(
             }
             "previous" -> {
                 transport?.skipToPrevious()
+                result.success(null)
+            }
+            "seek" -> {
+                (call.arguments as? Number)?.let { transport?.seekTo(it.toLong()) }
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -214,6 +218,8 @@ class MediaBridge(
             "position" to position,
             "duration" to meta.getLong(MediaMetadata.METADATA_KEY_DURATION),
             "speed" to (state?.playbackSpeed?.toDouble() ?: 1.0),
+            "canSeek" to ((state?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO != 0L),
+            "album" to (meta.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""),
             "art" to art(meta, "${c.packageName}|$title|$artist"),
         )
     }
