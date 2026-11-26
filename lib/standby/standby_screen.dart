@@ -463,7 +463,7 @@ class _LiveActivity extends StatelessWidget {
     final glass = RestTheme.of(context).glass;
     return LiveBuilder(
       listenable: Listenable.merge([scope.countdown, scope.pomodoro, scope.stopwatch, scope.media, scope.clock]),
-      active: false,
+      active: () => false,
       builder: (context) {
         final now = DateTime.now();
         final items = <(StandbyPage, IconData, String, Color?)>[
