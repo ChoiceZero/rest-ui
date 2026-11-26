@@ -13,7 +13,6 @@ import '../ui/effects.dart';
 import '../ui/photos.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
-import '../widgets/cards.dart';
 import '../widgets/clocks.dart';
 import '../widgets/common.dart';
 
@@ -484,6 +483,15 @@ class NowPlayingPage extends StatelessWidget {
             action: RestButton(label: 'Grant access', icon: Icons.key_rounded, onPressed: media.openAccessSettings),
           );
         }
+        if (np == null && media.playsFiles) {
+          return _MediaMessage(
+            icon: Icons.library_music_rounded,
+            title: 'Play music from this device',
+            body: 'Open audio files and control them here. The device’s media keys and '
+                'system media controls work too.',
+            action: RestButton(label: 'Open files', icon: Icons.folder_open_rounded, onPressed: media.openFiles),
+          );
+        }
         if (np == null) {
           return const _MediaMessage(
             icon: Icons.music_off_rounded,
@@ -527,6 +535,8 @@ class _NowPlayingDetails extends StatelessWidget {
               Icon(Icons.pause_rounded, size: 18, color: scheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(child: CardLabel(np.appName)),
+            if (media.playsFiles)
+              RestIconButton(icon: Icons.folder_open_rounded, size: 44, onPressed: media.openFiles, tooltip: 'Open files'),
           ]),
           const SizedBox(height: 10),
           Text(np.title,

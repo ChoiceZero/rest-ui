@@ -21,8 +21,8 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 
 | Material | Liquid glass |
 |---|---|
-| ![Widgets page, Material style](docs/screenshots/widgets-material.png) | ![Widgets page, Liquid glass style](docs/screenshots/widgets-glass.png) |
-| ![Info page, Material style](docs/screenshots/info.png) | ![Full-screen analog clock, Liquid glass style](docs/screenshots/clock-glass.png) |
+| ![Now playing page, Material style](docs/screenshots/now-playing-material.png) | ![Calendar page, Liquid glass style](docs/screenshots/calendar-glass.png) |
+| ![Info page with the mini player, Material style](docs/screenshots/info.png) | ![Full-screen analog clock, Liquid glass style](docs/screenshots/clock-glass.png) |
 
 ## Features
 
@@ -31,29 +31,33 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 | Clock (digital / analog) | ✓ | ✓ | ✓ | ✓ |
 | Weather (Open-Meteo, no API key) | ✓ | ✓ | ✓ | ✓ |
 | Control what the device is playing | ✓ | ✓ | — | — |
+| Play and control music files from the device | — | — | ✓ | ✓ |
+| Calendar | ✓ | ✓ | ✓ | ✓ |
 | Battery | ✓ | — | — | — |
 | Timer, stopwatch, Pomodoro | ✓ | ✓ | ✓ | ✓ |
 | Landscape photos | ✓ | ✓ | ✓ | ✓ |
 | Link to this repo | — | — | — | ✓ |
 
 Browsers and macOS give apps no way to see or control other apps' playback,
-so Now playing is hidden there.
+so there Now playing plays audio files you open from the device instead. On
+the web it shows up in the system media controls, so media keys, the lock
+screen and headphone buttons control it too.
 
 ## Pages
 
 Swipe horizontally between pages, and swipe vertically inside a stack.
 Tap anywhere to show the settings button.
 
-- **Widgets**: two StandBy-style smart stacks. The left one holds the clocks;
-  the right one holds weather, music and battery. Music jumps to the front
-  when playback starts.
 - **Clock**: one full-screen clock.
-- **Info**: the simple text-only view (the web build opens here first).
+- **Info**: the simple text-only view with weather, battery and a mini
+  player (the web build opens here first).
+- **Calendar**: today in big type next to the month, with the week number.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for
   whatever is playing on the device, in any app:
   - **Android**: through notification access.
   - **Windows**: through the system media controls.
   - **Linux**: through MPRIS.
+  - **Web and macOS**: audio files you open from the device, played by Rest UI.
 - **Timer**, **Stopwatch** (with laps) and **Pomodoro** (configurable
   focus/break lengths). They keep running while you're on other pages: a pill
   at the top shows what's active, and the timer page comes forward when it
@@ -78,8 +82,7 @@ slowly drifting colour fields). You can switch at any time in Settings.
   perspective **Dot terrain**, capped at 30 fps), a dimmed landscape
   **Photo**, or **Off** for a pure-black screen.
 - **Page transition**: Slide, Fade, Zoom, Depth, Cube or Stack.
-- **Motion effects**: rolling clock digits, photo drift and card depth in the
-  widget stacks.
+- **Motion effects**: rolling clock digits and photo drift.
 
 All of these are in setup and Settings.
 

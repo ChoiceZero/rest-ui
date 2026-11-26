@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'services/battery.dart';
 import 'services/clock.dart';
@@ -39,3 +40,5 @@ class AppScope extends InheritedWidget {
 }
 
 const repoUrl = 'https://github.com/ChoiceZero/rest-ui';
+
+Future<void> openRepo() => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication);

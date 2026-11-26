@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rest_ui/services/local_player.dart';
 import 'package:rest_ui/services/media.dart';
 
 class _Backend implements MediaBackend {
@@ -22,6 +24,41 @@ class _Backend implements MediaBackend {
   @override
   void dispose() => events.close();
 }
+
+/// Records what the in-app player asks the audio engine to do.
+class FakeEngine implements AudioEngine {
+  final playing = StreamController<bool>.broadcast();
+  final duration = StreamController<Duration>.broadcast();
+  final complete = StreamController<void>.broadcast();
+  final played = <String>[];
+  final calls = <String>[];
+  Duration pos = Duration.zero;
+
+  @override
+  Stream<bool> get onPlaying => playing.stream;
+  @override
+  Stream<Duration> get onDuration => duration.stream;
+  @override
+  Stream<void> get onComplete => complete.stream;
+  @override
+  Future<Duration> position() async => pos;
+  @override
+  Future<void> play(Source source) async => played.add((source as UrlSource).url);
+  @override
+  Future<void> pause() async => calls.add('pause');
+  @override
+  Future<void> resume() async => calls.add('resume');
+  @override
+  Future<void> seek(Duration to) async {
+    calls.add('seek ${to.inSeconds}');
+    pos = to;
+  }
+
+  @override
+  void dispose() {}
+}
+
+List<LocalTrack> twoTracks() => [LocalTrack('First', UrlSource('blob:a')), LocalTrack('Second', UrlSource('blob:b'))];
 
 Map<String, Object?> _session({Uint8List? art}) => {
       'title': 'Song',
@@ -53,6 +90,52 @@ void main() {
     await pumpEventQueue();
     expect(media.nowPlaying?.art, art);
 
+    media.dispose();
+  });
+
+  test('the in-app player plays, pauses, skips and stops after the last file', () async {
+    final engine = FakeEngine();
+    final media = MediaService(backend: LocalPlayerBackend(engine: engine, pick: () async => twoTracks()));
+    expect(media.playsFiles, isTrue);
+
+    await media.openFiles();
+    await pumpEventQueue();
+    expect(engine.played, ['blob:a']);
+    expect(media.nowPlaying?.title, 'First');
+    expect(media.nowPlaying?.album, 'Track 1 of 2');
+    expect(media.nowPlaying?.playing, isTrue);
+
+    await media.toggle();
+    await pumpEventQueue();
+    expect(engine.calls, ['pause']);
+    expect(media.nowPlaying?.playing, isFalse);
+
+    await media.next();
+    await pumpEventQueue();
+    expect(engine.played, ['blob:a', 'blob:b']);
+    expect(media.nowPlaying?.title, 'Second');
+
+    // Well into a track, "previous" restarts it instead of going back.
+    engine.pos = const Duration(seconds: 40);
+    await media.previous();
+    await pumpEventQueue();
+    expect(engine.calls.last, 'seek 0');
+    expect(media.nowPlaying?.title, 'Second');
+
+    engine.complete.add(null);
+    await pumpEventQueue();
+    expect(media.nowPlaying?.playing, isFalse);
+    expect(engine.played, ['blob:a', 'blob:b']);
+
+    media.dispose();
+  });
+
+  test('a cancelled file picker leaves the player empty', () async {
+    final media = MediaService(backend: LocalPlayerBackend(engine: FakeEngine(), pick: () async => const []));
+    await media.openFiles();
+    await media.toggle();
+    await pumpEventQueue();
+    expect(media.nowPlaying, isNull);
     media.dispose();
   });
 }
