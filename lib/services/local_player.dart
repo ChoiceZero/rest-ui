@@ -55,6 +55,8 @@ class _AudioPlayersEngine implements AudioEngine {
   @override
   Future<void> play(Source source) async {
     await _player.stop();
+    // Keep the source after it ends, so Play starts it again.
+    await _player.setReleaseMode(ReleaseMode.stop);
     await _player.play(source);
   }
 
@@ -89,11 +91,14 @@ class LocalPlayerBackend implements MediaBackend {
         _duration = d;
         _sync();
       }, onError: (_) {}),
-      _engine.onComplete.listen((_) => _index < _queue.length - 1 ? _play(_index + 1) : _ended(), onError: (_) {}),
+      _engine.onComplete.listen(
+        (_) => (_index < _queue.length - 1 ? _play(_index + 1) : _ended()).catchError((_) {}),
+        onError: (_) {},
+      ),
     ]);
     _session.bind(
-      play: () => command('toggle'),
-      pause: () => command('toggle'),
+      play: () => _playing ? null : command('toggle'),
+      pause: () => _playing ? command('toggle') : null,
       next: () => command('next'),
       previous: () => command('previous'),
       seek: (to) => command('seek', to.inMilliseconds),

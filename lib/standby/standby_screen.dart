@@ -478,7 +478,11 @@ class _LiveActivity extends StatelessWidget {
             (StandbyPage.stopwatch, Icons.timer_outlined, formatDuration(scope.stopwatch.elapsed), null),
           if (scope.media.nowPlaying case final np? when np.playing)
             (StandbyPage.nowPlaying, Icons.graphic_eq_rounded, np.artist.isEmpty ? np.title : '${np.title} · ${np.artist}', null),
-        ].where((e) => e.$1 != current && pages.contains(e.$1)).toList();
+        ]
+            // Info has its own mini player.
+            .where((e) => e.$1 != current && pages.contains(e.$1))
+            .where((e) => !(e.$1 == StandbyPage.nowPlaying && current == StandbyPage.info))
+            .toList();
 
         return SafeArea(
           child: Align(
