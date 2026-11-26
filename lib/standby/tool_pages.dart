@@ -24,13 +24,14 @@ String formatDuration(Duration d, {bool centis = false}) {
   return centis ? '$base.${two((d.inMilliseconds % 1000) ~/ 10)}' : base;
 }
 
-/// Rebuilds every frame (capped) while [active], otherwise only when
-/// [listenable] changes.
+/// Rebuilds every frame while [active] returns true, otherwise only when
+/// [listenable] changes. [active] is re-read on every change, so starting
+/// the underlying service starts the frames without a parent rebuild.
 class LiveBuilder extends StatefulWidget {
   const LiveBuilder({super.key, required this.listenable, required this.active, required this.builder});
 
   final Listenable listenable;
-  final bool active;
+  final ValueGetter<bool> active;
   final WidgetBuilder builder;
 
   @override
@@ -41,11 +42,15 @@ class _LiveBuilderState extends State<LiveBuilder> with SingleTickerProviderStat
   late final Ticker _ticker = createTicker((_) => setState(() {}));
 
   void _sync() {
-    if (widget.active && !_ticker.isActive) _ticker.start();
-    if (!widget.active && _ticker.isActive) _ticker.stop();
+    final active = widget.active();
+    if (active && !_ticker.isActive) _ticker.start();
+    if (!active && _ticker.isActive) _ticker.stop();
   }
 
-  void _changed() => setState(() {});
+  void _changed() {
+    _sync();
+    setState(() {});
+  }
 
   @override
   void initState() {
@@ -192,7 +197,7 @@ class TimerPage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return LiveBuilder(
       listenable: timer,
-      active: timer.running,
+      active: () => timer.running,
       builder: (context) {
         final now = DateTime.now();
         final done = timer.status == TimerStatus.done;
@@ -313,7 +318,7 @@ class StopwatchPage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return LiveBuilder(
       listenable: sw,
-      active: sw.running,
+      active: () => sw.running,
       builder: (context) {
         final elapsed = sw.elapsed;
         // One revolution per minute, like a sweep hand.
@@ -396,7 +401,7 @@ class PomodoroPage extends StatelessWidget {
     final glass = RestTheme.of(context).glass;
     return LiveBuilder(
       listenable: pomo,
-      active: pomo.running,
+      active: () => pomo.running,
       builder: (context) {
         final now = DateTime.now();
         final focus = pomo.phase == PomodoroPhase.focus;
@@ -580,7 +585,7 @@ class _SeekBarState extends State<_SeekBar> {
     final label = TextStyle(fontSize: 14, color: scheme.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
     return LiveBuilder(
       listenable: widget.media,
-      active: np.playing && _dragMs == null,
+      active: () => widget.np.playing && _dragMs == null,
       builder: (context) {
         final pos = _dragMs ?? np.positionAt(DateTime.now()).inMilliseconds.toDouble();
         return Column(children: [

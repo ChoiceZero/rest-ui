@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show sleep;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -223,6 +224,23 @@ void main() {
       await teardown();
     });
   }
+
+  testWidgets('stopwatch display runs after Start', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.stopwatch]),
+      sizes['landscape']!,
+    );
+    expect(find.text('00:00.00'), findsOneWidget);
+    await tester.tap(find.byTooltip('Start'));
+    await tester.pump();
+    // Only frames, no unrelated rebuilds: the ticker alone must move the time.
+    sleep(const Duration(milliseconds: 300)); // real time, which Stopwatch measures
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.text('00:00.00'), findsNothing);
+    await teardown();
+  });
 
   testWidgets('now playing shows the device session', (tester) async {
     final (_, teardown) = await _boot(
