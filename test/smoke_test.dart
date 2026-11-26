@@ -10,28 +10,33 @@ import 'package:rest_ui/app_scope.dart';
 import 'package:rest_ui/services/audio.dart';
 import 'package:rest_ui/services/battery.dart';
 import 'package:rest_ui/services/clock.dart';
+import 'package:rest_ui/services/local_player.dart';
 import 'package:rest_ui/services/media.dart';
 import 'package:rest_ui/services/timers.dart';
 import 'package:rest_ui/services/weather.dart';
 import 'package:rest_ui/settings/settings.dart';
+import 'package:rest_ui/standby/pages.dart';
 import 'package:rest_ui/standby/tool_pages.dart';
 import 'package:rest_ui/ui/effects.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'media_test.dart' show FakeEngine, twoTracks;
 
 /// Boots the whole app with [initial] settings; returns the controller and
 /// a teardown that disposes every service.
 Future<(SettingsController, Future<void> Function())> _boot(
   WidgetTester tester,
   Settings initial,
-  Size size,
-) async {
+  Size size, {
+  MediaBackend? media,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final settings = await SettingsController.load();
   settings.update((_) => initial);
   final clock = ClockTicker();
   final weather = WeatherService(settings);
   final battery = BatteryService();
-  final media = MediaService(backend: _FakeMedia());
+  final mediaService = MediaService(backend: media ?? _FakeMedia());
   final chime = Chime(settings);
   final countdown = CountdownService(settings, chime);
   final stopwatch = StopwatchService();
@@ -46,7 +51,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
     clock: clock,
     weather: weather,
     battery: battery,
-    media: media,
+    media: mediaService,
     countdown: countdown,
     stopwatch: stopwatch,
     pomodoro: pomodoro,
@@ -58,7 +63,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
     settings,
     () async {
       await tester.pumpWidget(const SizedBox());
-      for (final d in [clock, weather, battery, media, countdown, stopwatch, pomodoro]) {
+      for (final d in [clock, weather, battery, mediaService, countdown, stopwatch, pomodoro]) {
         d.dispose();
       }
       chime.dispose();
@@ -69,6 +74,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
 /// Plays a fixed track so the Now playing page has content.
 class _FakeMedia implements MediaBackend {
   final _events = StreamController<Map<Object?, Object?>>.broadcast();
+  final commands = <String>[];
 
   @override
   Stream<Map<Object?, Object?>> get updates => _events.stream;
@@ -91,7 +97,7 @@ class _FakeMedia implements MediaBackend {
       });
 
   @override
-  Future<void> command(String method, [Object? argument]) async {}
+  Future<void> command(String method, [Object? argument]) async => commands.add(method);
 
   @override
   void dispose() => _events.close();
@@ -251,6 +257,57 @@ void main() {
     expect(find.text('Night Drive'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsOneWidget);
     await teardown();
+  });
+
+  testWidgets('info page has a mini player for the device session', (tester) async {
+    final fake = _FakeMedia();
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.info]),
+      sizes['landscape']!,
+      media: fake,
+    );
+    expect(find.text('Night Drive'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pump();
+    expect(fake.commands, ['toggle', 'next']);
+    await teardown();
+  });
+
+  testWidgets('calendar page shows today', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.calendar]),
+      sizes['landscape']!,
+    );
+    final now = DateTime.now();
+    expect(find.text('Week ${isoWeek(now)}'), findsOneWidget);
+    expect(find.text('${now.day}'), findsWidgets);
+    await teardown();
+  });
+
+  for (final page in [StandbyPage.info, StandbyPage.nowPlaying]) {
+    testWidgets('${page.name} page opens files when the app plays them itself', (tester) async {
+      final (_, teardown) = await _boot(
+        tester,
+        Settings(setupDone: true, pages: [page]),
+        sizes['landscape']!,
+        media: LocalPlayerBackend(engine: FakeEngine(), pick: () async => twoTracks()),
+      );
+      expect(find.text('Play music from this device'), findsOneWidget);
+      await tester.tap(find.text('Open files'));
+      await _settle(tester);
+      expect(find.text('First'), findsOneWidget);
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      await teardown();
+    });
+  }
+
+  test('ISO week numbers', () {
+    expect(isoWeek(DateTime(2026, 1, 1)), 1);
+    expect(isoWeek(DateTime(2027, 1, 1)), 53);
+    expect(isoWeek(DateTime(2026, 11, 26)), 48);
   });
 
   test('background effect labels cover every option', () {

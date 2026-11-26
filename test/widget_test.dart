@@ -42,7 +42,7 @@ void main() {
       'volume': 0.5,
     });
     expect(s.backgroundFx, BackgroundFx.dotWaves);
-    expect(s.pages, [StandbyPage.widgets, StandbyPage.nowPlaying, StandbyPage.scenery]);
+    expect(s.pages, [StandbyPage.calendar, StandbyPage.nowPlaying, StandbyPage.scenery]);
     expect(s.scenePhoto, isNull);
   });
 }

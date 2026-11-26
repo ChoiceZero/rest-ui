@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import '../app.dart';
 import '../app_scope.dart';
 import '../ui/surfaces.dart';
-import '../widgets/cards.dart';
 import 'controls.dart';
 import 'settings.dart';
 

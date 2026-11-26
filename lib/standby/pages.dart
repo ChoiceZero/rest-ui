@@ -1,174 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
-import '../services/media.dart';
 import '../services/weather.dart';
 import '../settings/settings.dart';
 import '../ui/theme.dart';
-import '../widgets/cards.dart';
 import '../widgets/clocks.dart';
 import '../widgets/common.dart';
+import '../widgets/mini_player.dart';
 
 bool get _isAndroidApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
-/// Two side-by-side stacks of swipeable widgets, StandBy style.
-class WidgetsPage extends StatelessWidget {
-  const WidgetsPage({super.key, required this.settings, this.onSetLocation});
-
-  final Settings settings;
-  final VoidCallback? onSetLocation;
-
-  @override
-  Widget build(BuildContext context) {
-    final clocks = [
-      DigitalClockCard(settings: settings),
-      AnalogClockCard(settings: settings),
-    ];
-    if (settings.clockFace == ClockFace.analog) clocks.setAll(0, clocks.reversed.toList());
-
-    final media = AppScope.of(context).media.supported;
-    final info = <Widget>[
-      WeatherCard(onSetLocation: onSetLocation),
-      if (media) const MusicCard(),
-      if (_isAndroidApp) const BatteryCard(),
-      if (kIsWeb) const GetAppCard(),
-    ];
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: OrientationBuilder(builder: (context, orientation) {
-          final landscape = orientation == Orientation.landscape;
-          final children = [
-            Expanded(flex: landscape ? 5 : 1, child: SmartStack(motion: settings.motion, children: clocks)),
-            const SizedBox(width: 16, height: 16),
-            Expanded(
-              flex: landscape ? 4 : 1,
-              child: SmartStack(
-                motion: settings.motion,
-                // Music jumps to the front when something starts playing.
-                focusIndex: media ? 1 : null,
-                focusWhen: media ? AppScope.of(context).media : null,
-                children: info,
-              ),
-            ),
-          ];
-          return landscape ? Row(children: children) : Column(children: children);
-        }),
-      ),
-    );
-  }
-}
-
-/// A vertically swipeable stack of cards with a small side indicator.
-class SmartStack extends StatefulWidget {
-  const SmartStack({super.key, required this.children, this.focusIndex, this.focusWhen, this.motion = true});
-
-  final List<Widget> children;
-
-  /// Cards shrink and fade as they scroll away.
-  final bool motion;
-
-  /// When [focusWhen] reports playback starting, scroll to this card.
-  final int? focusIndex;
-  final MediaService? focusWhen;
-
-  @override
-  State<SmartStack> createState() => _SmartStackState();
-}
-
-class _SmartStackState extends State<SmartStack> {
-  final _controller = PageController();
-  int _index = 0;
-  bool _wasPlaying = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.focusWhen?.addListener(_onMedia);
-  }
-
-  @override
-  void didUpdateWidget(SmartStack old) {
-    super.didUpdateWidget(old);
-    if (old.focusWhen != widget.focusWhen) {
-      old.focusWhen?.removeListener(_onMedia);
-      widget.focusWhen?.addListener(_onMedia);
-    }
-  }
-
-  void _onMedia() {
-    final playing = widget.focusWhen?.nowPlaying?.playing ?? false;
-    if (playing && !_wasPlaying && widget.focusIndex != null && _controller.hasClients) {
-      _controller.animateToPage(widget.focusIndex!,
-          duration: const Duration(milliseconds: 600), curve: Curves.easeInOutCubicEmphasized);
-    }
-    _wasPlaying = playing;
-  }
-
-  @override
-  void dispose() {
-    widget.focusWhen?.removeListener(_onMedia);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(children: [
-      PageView(
-        controller: _controller,
-        scrollDirection: Axis.vertical,
-        onPageChanged: (i) => setState(() => _index = i),
-        children: [
-          for (var i = 0; i < widget.children.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: !widget.motion
-                  ? widget.children[i]
-                  : AnimatedBuilder(
-                      animation: _controller,
-                      child: widget.children[i],
-                      builder: (context, child) {
-                        var page = i.toDouble();
-                        if (_controller.hasClients && _controller.position.haveDimensions) {
-                          page = _controller.page ?? page;
-                        }
-                        final d = (page - i).abs().clamp(0.0, 1.0);
-                        return Opacity(
-                          opacity: 1 - d * 0.6,
-                          child: Transform.scale(scale: 1 - d * 0.14, child: child),
-                        );
-                      },
-                    ),
-            ),
-        ],
-      ),
-      if (widget.children.length > 1)
-        Positioned(
-          right: 6,
-          top: 0,
-          bottom: 0,
-          child: IgnorePointer(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (var i = 0; i < widget.children.length; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(vertical: 3),
-                  width: 5,
-                  height: i == _index ? 16 : 5,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: i == _index ? 0.8 : 0.3),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-    ]);
-  }
-}
 
 /// One huge clock filling the screen.
 class ClockPage extends StatelessWidget {
@@ -198,6 +40,174 @@ class ClockPage extends StatelessWidget {
                     : Column(children: [clock, const SizedBox(height: 24), date]);
               }),
       ),
+    );
+  }
+}
+
+/// ISO 8601 week number of [d].
+int isoWeek(DateTime d) {
+  final day = DateTime.utc(d.year, d.month, d.day);
+  final thursday = day.add(Duration(days: DateTime.thursday - day.weekday));
+  return (thursday.difference(DateTime.utc(thursday.year)).inDays ~/ 7) + 1;
+}
+
+/// Today in big type next to the month, weeks starting on Monday.
+class CalendarPage extends StatelessWidget {
+  const CalendarPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 24, 32, 64),
+        child: TickBuilder(
+          clock: scope.clock,
+          builder: (context, now) => OrientationBuilder(
+            builder: (context, o) {
+              final today = _Today(now: now);
+              final month = _MonthGrid(now: now);
+              return o == Orientation.landscape
+                  ? Scaled(
+                      size: const Size(960, 440),
+                      child: Row(
+                        children: [
+                          SizedBox(width: 340, child: today),
+                          const SizedBox(width: 56),
+                          Expanded(child: month),
+                        ],
+                      ),
+                    )
+                  : Scaled(
+                      size: const Size(440, 780),
+                      child: Column(
+                        children: [
+                          SizedBox(width: double.infinity, child: today),
+                          const SizedBox(height: 32),
+                          Expanded(child: month),
+                        ],
+                      ),
+                    );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Color _calendarAccent(BuildContext context) =>
+    RestTheme.of(context).glass ? const Color(0xFFFF453A) : Theme.of(context).colorScheme.primary;
+
+class _Today extends StatelessWidget {
+  const _Today({required this.now});
+
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // Unbounded width inside, so long month names shrink instead of wrapping.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CardLabel(DateFormat('EEEE').format(now), color: _calendarAccent(context)),
+          Text(
+            '${now.day}',
+            style: RestTheme.of(context).clockFont.copyWith(fontSize: 190, height: 1.05, color: scheme.onSurface),
+          ),
+          Text(DateFormat('MMMM y').format(now), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text('Week ${isoWeek(now)}', style: TextStyle(fontSize: 20, color: scheme.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthGrid extends StatelessWidget {
+  const _MonthGrid({required this.now});
+
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final glass = RestTheme.of(context).glass;
+    final accent = _calendarAccent(context);
+    final first = DateTime(now.year, now.month);
+    final lead = first.weekday - DateTime.monday;
+    // Six weeks always fit a month; days outside it are drawn faintly.
+    final days = [for (var i = 0; i < 42; i++) DateTime(now.year, now.month, 1 - lead + i)];
+    final weeks = [
+      for (var w = 0; w < 6; w++)
+        if (w == 0 || days[w * 7].month == now.month) days.sublist(w * 7, w * 7 + 7),
+    ];
+    final headers = [for (var i = 0; i < 7; i++) DateFormat('EEEEE').format(DateTime(2024, 1, 1 + i))];
+
+    Widget cell(DateTime d) {
+      final inMonth = d.month == now.month;
+      final isToday = inMonth && d.day == now.day;
+      final weekend = d.weekday >= DateTime.saturday;
+      final color = isToday
+          ? (glass ? Colors.white : scheme.onPrimary)
+          : !inMonth
+          ? scheme.onSurfaceVariant.withValues(alpha: 0.35)
+          : weekend
+          ? scheme.onSurfaceVariant
+          : scheme.onSurface;
+      return Expanded(
+        child: Center(
+          child: Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: isToday ? BoxDecoration(color: accent, shape: BoxShape.circle) : null,
+            child: Text(
+              '${d.day}',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Row(
+          children: [
+            for (final (i, h) in headers.indexed)
+              Expanded(
+                child: Center(
+                  child: Text(
+                    h,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: i >= 5 ? scheme.onSurfaceVariant.withValues(alpha: 0.6) : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (final week in weeks)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [for (final d in week) cell(d)]),
+          ),
+      ],
     );
   }
 }
@@ -241,19 +251,7 @@ class InfoPage extends StatelessWidget {
             );
           },
         ),
-      if (scope.media.supported)
-        ListenableBuilder(
-          listenable: scope.media,
-          builder: (context, _) {
-            final np = scope.media.nowPlaying;
-            if (np == null) return const SizedBox.shrink();
-            return _InfoLine(
-              icon: np.playing ? Icons.graphic_eq_rounded : Icons.pause_rounded,
-              text: np.artist.isEmpty ? np.title : '${np.title} — ${np.artist}',
-              style: dimText,
-            );
-          },
-        ),
+      if (scope.media.supported) const Padding(padding: EdgeInsets.only(top: 14), child: MiniPlayer()),
       if (kIsWeb)
         Padding(
           padding: const EdgeInsets.only(top: 12),

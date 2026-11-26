@@ -17,11 +17,12 @@ enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, photo }
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
 
 /// Swipeable standby pages, in display order.
-enum StandbyPage { widgets, clock, info, nowPlaying, timer, stopwatch, pomodoro, scenery }
+enum StandbyPage { clock, info, calendar, nowPlaying, timer, stopwatch, pomodoro, scenery }
 
 /// Names used by earlier versions, mapped to their replacements.
 const _legacyFx = {'waves': 'dotWaves', 'particles': 'dotRipples', 'aurora': 'dotTerrain', 'scenery': 'photo'};
-const _legacyPages = {'player': 'nowPlaying'};
+// The calendar took the widgets page's place.
+const _legacyPages = {'player': 'nowPlaying', 'widgets': 'calendar'};
 
 /// Accent used when the platform has no dynamic (wallpaper) colours.
 const accentSeeds = <int>[

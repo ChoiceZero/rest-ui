@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'local_player.dart';
 import 'media_platform.dart';
 
 /// What the device's active media session is playing.
@@ -102,7 +103,8 @@ class ChannelMediaBackend implements MediaBackend {
 
 /// Reads and controls whatever is playing on the device: Android via
 /// notification access, Windows via the system media controls, Linux via
-/// MPRIS. Browsers and macOS can't see other apps' playback.
+/// MPRIS. Browsers and macOS can't see other apps' playback, so there it
+/// plays audio files from the device itself.
 class MediaService extends ChangeNotifier {
   MediaService({MediaBackend? backend}) : _backend = backend ?? platformMediaBackend() {
     final backend = _backend;
@@ -113,8 +115,12 @@ class MediaService extends ChangeNotifier {
 
   final MediaBackend? _backend;
 
-  /// Platforms where another app's playback can be read and controlled.
+  /// Whether there is any playback to show and control here.
   bool get supported => _backend != null;
+
+  /// Playback happens in this app (from files the user opens), not in
+  /// another app.
+  bool get playsFiles => _backend is LocalPlayerBackend;
 
   /// Android needs the user to grant notification access; elsewhere it's
   /// implicit.
@@ -154,6 +160,7 @@ class MediaService extends ChangeNotifier {
   }
 
   Future<void> openAccessSettings() => _call('openAccessSettings');
+  Future<void> openFiles() => _call('open');
   Future<void> toggle() => _call('toggle');
   Future<void> next() => _call('next');
   Future<void> previous() => _call('previous');

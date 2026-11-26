@@ -68,7 +68,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     _Step(
                       title: 'Rest UI',
                       subtitle: 'A calm, always-on display for your desk or nightstand. '
-                          'Swipe between widgets, a big clock and a simple info view.',
+                          'Swipe between a big clock, a simple info view, a calendar and your music.',
                       child: SizedBox(height: 160, child: DigitalClock(settings: controller.value)),
                     ),
                     _Step(

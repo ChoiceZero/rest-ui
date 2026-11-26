@@ -18,9 +18,9 @@ import 'tool_pages.dart';
 
 extension StandbyPageX on StandbyPage {
   String get label => switch (this) {
-        StandbyPage.widgets => 'Widgets',
         StandbyPage.clock => 'Clock',
         StandbyPage.info => 'Info',
+        StandbyPage.calendar => 'Calendar',
         StandbyPage.nowPlaying => 'Now playing',
         StandbyPage.timer => 'Timer',
         StandbyPage.stopwatch => 'Stopwatch',
@@ -29,9 +29,9 @@ extension StandbyPageX on StandbyPage {
       };
 
   IconData get icon => switch (this) {
-        StandbyPage.widgets => Icons.dashboard_rounded,
         StandbyPage.clock => Icons.schedule_rounded,
         StandbyPage.info => Icons.notes_rounded,
+        StandbyPage.calendar => Icons.calendar_month_rounded,
         StandbyPage.nowPlaying => Icons.graphic_eq_rounded,
         StandbyPage.timer => Icons.hourglass_bottom_rounded,
         StandbyPage.stopwatch => Icons.timer_outlined,
@@ -41,7 +41,7 @@ extension StandbyPageX on StandbyPage {
 }
 
 /// Pages to show on this platform, in order. The web build leads with the
-/// info view; "Now playing" needs a platform that can see other apps.
+/// info view; "Now playing" needs a media backend.
 List<StandbyPage> orderedPages(Settings s, {required bool mediaSupported}) {
   var pages = s.pages.where((p) => mediaSupported || p != StandbyPage.nowPlaying).toList();
   if (pages.isEmpty) pages = [StandbyPage.clock];
@@ -152,11 +152,11 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
     _showChrome();
   }
 
-  Future<void> _openSettings({bool focusLocation = false}) async {
+  Future<void> _openSettings() async {
     _hideTimer?.cancel();
     final current = _order.elementAtOrNull(_index);
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => SettingsScreen(focusLocation: focusLocation),
+      builder: (_) => const SettingsScreen(),
     ));
     if (!mounted) return;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -227,9 +227,9 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
   }
 
   Widget _buildPage(StandbyPage page, Settings s) => switch (page) {
-        StandbyPage.widgets => WidgetsPage(settings: s, onSetLocation: () => _openSettings(focusLocation: true)),
         StandbyPage.clock => ClockPage(settings: s),
         StandbyPage.info => InfoPage(settings: s),
+        StandbyPage.calendar => const CalendarPage(),
         StandbyPage.nowPlaying => const NowPlayingPage(),
         StandbyPage.timer => const TimerPage(),
         StandbyPage.stopwatch => const StopwatchPage(),

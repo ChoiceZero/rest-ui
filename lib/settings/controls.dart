@@ -595,7 +595,7 @@ class BackgroundControls extends StatelessWidget {
       SwitchListTile(
         secondary: const Icon(Icons.animation_rounded),
         title: const Text('Motion effects'),
-        subtitle: const Text('Rolling digits, photo drift and card depth'),
+        subtitle: const Text('Rolling digits and photo drift'),
         value: s.motion,
         onChanged: (v) => controller.update((s) => s.copyWith(motion: v)),
       ),
@@ -618,8 +618,8 @@ class PagesControls extends StatelessWidget {
         SwitchListTile(
           secondary: Icon(page.icon),
           title: Text(page.label),
-          subtitle: page == StandbyPage.nowPlaying && !AppScope.of(context).media.supported
-              ? const Text('Not available on this platform')
+          subtitle: page == StandbyPage.nowPlaying && AppScope.of(context).media.playsFiles
+              ? const Text('Plays audio files from this device')
               : null,
           value: enabled.contains(page),
           // Keep at least one page.

@@ -5,12 +5,14 @@ import 'dart:typed_data';
 import 'package:dbus/dbus.dart';
 import 'package:http/http.dart' as http;
 
+import 'local_player.dart';
 import 'media.dart';
 
 MediaBackend? platformMediaBackend() {
   if (Platform.isAndroid || Platform.isWindows) return ChannelMediaBackend();
   if (Platform.isLinux) return MprisMediaBackend();
-  return null; // macOS has no public API for other apps' playback.
+  // macOS has no public API for other apps' playback: play files instead.
+  return LocalPlayerBackend();
 }
 
 /// Linux: reads and controls MPRIS players over the D-Bus session bus.
