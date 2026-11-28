@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -28,6 +29,10 @@ extension BackgroundFxX on BackgroundFx {
 
 /// Drives an animation clock in seconds, capped at [fps] to spare the GPU
 /// and battery on an always-on screen.
+///
+/// The ticker is stopped between frames: a running ticker asks for a frame
+/// on every vsync, and each of those frames is composited and rasterised
+/// again (on the web, the whole scene) even when nothing changed.
 class FxTime extends StatefulWidget {
   const FxTime({super.key, required this.builder, this.fps = 30});
 
@@ -40,22 +45,26 @@ class FxTime extends StatefulWidget {
 
 class _FxTimeState extends State<FxTime> with SingleTickerProviderStateMixin {
   final _seconds = ValueNotifier<double>(0);
+  final _clock = Stopwatch()..start();
   late final Ticker _ticker;
-  Duration _last = Duration.zero;
+  Timer? _wake;
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((elapsed) {
-      if (elapsed - _last < Duration(microseconds: 1000000 ~/ widget.fps)) return;
-      _last = elapsed;
-      _seconds.value = elapsed.inMicroseconds / 1e6;
+    _ticker = createTicker((_) {
+      _seconds.value = _clock.elapsedMicroseconds / 1e6;
+      _ticker.stop();
+      // Wake half a vsync early so the next tick lands on time.
+      final wait = 1000000 ~/ widget.fps - 8000;
+      _wake = Timer(Duration(microseconds: math.max(0, wait)), _ticker.start);
     })
       ..start();
   }
 
   @override
   void dispose() {
+    _wake?.cancel();
     _ticker.dispose();
     _seconds.dispose();
     super.dispose();
@@ -81,14 +90,15 @@ class FxLayer extends StatelessWidget {
     }
     final scheme = Theme.of(context).colorScheme;
     final colors = (scheme.primary, scheme.tertiary);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     return RepaintBoundary(
       child: FxTime(
         builder: (context, t) => CustomPaint(
           size: Size.infinite,
           painter: switch (fx) {
-            BackgroundFx.dotRipples => _DotRipplesPainter(t, colors),
-            BackgroundFx.dotTerrain => _DotTerrainPainter(t, colors),
-            _ => _DotWavesPainter(t, colors),
+            BackgroundFx.dotRipples => _DotRipplesPainter(t, colors, dpr),
+            BackgroundFx.dotTerrain => _DotTerrainPainter(t, colors, dpr),
+            _ => _DotWavesPainter(t, colors, dpr),
           },
         ),
       ),
@@ -96,15 +106,60 @@ class FxLayer extends StatelessWidget {
   }
 }
 
-/// Dots are bucketed by intensity so a whole frame is a handful of
-/// `drawRawPoints` calls instead of thousands of circles.
+/// Dots are bucketed into a few intensity steps of size and opacity.
 const _buckets = 7;
 
+/// Every dot is a copy of a pre-drawn circle, so a whole frame is a single
+/// `drawRawAtlas` call: textured quads the GPU draws cheaply, instead of
+/// thousands of round points to tessellate. This is what keeps the effects
+/// smooth on low-power devices, the web build especially.
+///
+/// The sheet holds one anti-aliased circle per bucket, drawn at its real
+/// size in physical pixels, so dots are copied 1:1 and keep soft edges.
+class _DotSheet {
+  _DotSheet(List<double> diameters, this.dpr)
+      : cell = (diameters.reduce(math.max) * dpr).ceil() + 2.0,
+        image = _draw(diameters, dpr, (diameters.reduce(math.max) * dpr).ceil() + 2.0);
+
+  final double dpr;
+
+  /// Side of one bucket's square cell, in physical pixels.
+  final double cell;
+  final ui.Image image;
+
+  static ui.Image _draw(List<double> diameters, double dpr, double cell) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final paint = Paint()..color = Colors.white;
+    for (var b = 0; b < diameters.length; b++) {
+      canvas.drawCircle(Offset(cell * (b + 0.5), cell / 2), diameters[b] * dpr / 2, paint);
+    }
+    return recorder.endRecording().toImageSync((cell * diameters.length).toInt(), cell.toInt());
+  }
+
+  static final _cache = <String, _DotSheet>{};
+
+  static _DotSheet of(List<double> diameters, double dpr) =>
+      _cache.putIfAbsent('$dpr $diameters', () => _DotSheet(diameters, dpr));
+}
+
+/// Per-frame buffers, reused across frames and painters.
+var _xforms = Float32List(0), _rects = Float32List(0), _colors = Int32List(0);
+
+void _ensureCapacity(int dots) {
+  if (_colors.length >= dots) return;
+  final n = math.max(dots, _colors.length * 2);
+  _xforms = Float32List(n * 4)..setAll(0, _xforms);
+  _rects = Float32List(n * 4)..setAll(0, _rects);
+  _colors = Int32List(n)..setAll(0, _colors);
+}
+
 abstract class _DotPainter extends CustomPainter {
-  _DotPainter(this.time, this.colors) : super(repaint: time);
+  _DotPainter(this.time, this.colors, this.dpr) : super(repaint: time);
 
   final ValueNotifier<double> time;
   final (Color, Color) colors;
+  final double dpr;
 
   /// Fills [out] with (x, y, intensity 0..1) for every dot.
   void dots(Size size, double t, void Function(double x, double y, double v) out);
@@ -114,38 +169,55 @@ abstract class _DotPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lists = List.generate(_buckets, (_) => <double>[]);
+    // Colour runs from the first colour at the left edge to the second at
+    // the right; opacity steps up with the bucket.
+    final (from, to) = colors;
+    final r0 = from.r * 255, g0 = from.g * 255, b0 = from.b * 255;
+    final dr = to.r * 255 - r0, dg = to.g * 255 - g0, db = to.b * 255 - b0;
+    final alphas = [for (var b = 0; b < _buckets; b++) ((0.12 + 0.88 * (b + 1) / _buckets) * 255).round() << 24];
+    final sheet = _DotSheet.of([for (var b = 0; b < _buckets; b++) diameter(b)], dpr);
+    final cell = sheet.cell, scale = 1 / dpr, half = cell / dpr / 2;
+    final width = size.width;
+    var n = 0;
     dots(size, time.value, (x, y, v) {
       if (v <= 0.04) return;
+      _ensureCapacity(n + 1);
       final b = (v.clamp(0.0, 0.999) * _buckets).floor();
-      lists[b]
-        ..add(x)
-        ..add(y);
+      final i = n * 4;
+      _xforms[i] = scale;
+      _xforms[i + 1] = 0;
+      _xforms[i + 2] = x - half;
+      _xforms[i + 3] = y - half;
+      _rects[i] = b * cell;
+      _rects[i + 1] = 0;
+      _rects[i + 2] = (b + 1) * cell;
+      _rects[i + 3] = cell;
+      final f = (x / width).clamp(0.0, 1.0);
+      _colors[n] = alphas[b] |
+          (r0 + dr * f).round() << 16 |
+          (g0 + dg * f).round() << 8 |
+          (b0 + db * f).round();
+      n++;
     });
-    final shaderRect = Offset.zero & size;
-    for (var b = 0; b < _buckets; b++) {
-      if (lists[b].isEmpty) continue;
-      final a = 0.12 + 0.88 * (b + 1) / _buckets;
-      canvas.drawRawPoints(
-        ui.PointMode.points,
-        Float32List.fromList(lists[b]),
-        Paint()
-          ..strokeWidth = diameter(b)
-          ..strokeCap = StrokeCap.round
-          ..shader = LinearGradient(
-            colors: [colors.$1.withValues(alpha: a), colors.$2.withValues(alpha: a)],
-          ).createShader(shaderRect),
-      );
-    }
+    if (n == 0) return;
+    canvas.drawRawAtlas(
+      sheet.image,
+      Float32List.sublistView(_xforms, 0, n * 4),
+      Float32List.sublistView(_rects, 0, n * 4),
+      Int32List.sublistView(_colors, 0, n),
+      BlendMode.modulate,
+      null,
+      Paint()..filterQuality = FilterQuality.low,
+    );
   }
 
   @override
-  bool shouldRepaint(_DotPainter old) => old.colors != colors;
+  bool shouldRepaint(_DotPainter old) => old.colors != colors || old.dpr != dpr;
 }
 
 /// A dot grid with bands of light rolling across it like swell.
 class _DotWavesPainter extends _DotPainter {
-  _DotWavesPainter(super.time, super.colors);
+  _DotWavesPainter(super.time, super.colors, super.dpr);
 
   @override
   void dots(Size size, double t, void Function(double, double, double) out) {
@@ -165,7 +237,7 @@ class _DotWavesPainter extends _DotPainter {
 
 /// Rings spreading from slowly wandering points, like rain on a pond.
 class _DotRipplesPainter extends _DotPainter {
-  _DotRipplesPainter(super.time, super.colors);
+  _DotRipplesPainter(super.time, super.colors, super.dpr);
 
   @override
   void dots(Size size, double t, void Function(double, double, double) out) {
@@ -192,7 +264,7 @@ class _DotRipplesPainter extends _DotPainter {
 
 /// A rolling sea of dots seen in perspective.
 class _DotTerrainPainter extends _DotPainter {
-  _DotTerrainPainter(super.time, super.colors);
+  _DotTerrainPainter(super.time, super.colors, super.dpr);
 
   @override
   double diameter(int b) => 0.8 + b * 0.55;
