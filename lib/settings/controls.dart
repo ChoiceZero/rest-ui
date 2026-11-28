@@ -524,6 +524,14 @@ class MusicAccessTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = AppScope.of(context).media;
     if (!media.supported) return const SizedBox.shrink();
+    if (media.controlsOnly) {
+      return const ListTile(
+        leading: Icon(Icons.music_note_rounded),
+        title: Text('Now playing'),
+        subtitle: Text('Plays, pauses and skips whatever app is playing. '
+            'Titles and artwork need the media-access APK.'),
+      );
+    }
     return ListenableBuilder(
       listenable: media,
       builder: (context, _) => ListTile(

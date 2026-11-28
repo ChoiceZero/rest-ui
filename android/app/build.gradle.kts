@@ -19,8 +19,9 @@ val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 // Now playing needs a notification listener to read other apps' media
 // sessions, but Play Protect blocks sideloaded apps that declare one ("App
 // blocked to protect your device"). Only builds made with
-// --dart-define=MEDIA_ACCESS=true get it; lib/services/media_platform_io.dart
-// reads the same flag. The Flutter tool passes dart-defines base64-encoded.
+// --dart-define=MEDIA_ACCESS=true get it; the rest send media keys instead.
+// lib/services/media.dart reads the same flag. The Flutter tool passes
+// dart-defines base64-encoded.
 val mediaAccess = (findProperty("dart-defines") as String?).orEmpty()
     .split(',')
     .filter { it.isNotEmpty() }

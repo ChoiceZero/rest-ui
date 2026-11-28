@@ -3,7 +3,10 @@ package com.choicezero.rest_ui
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -12,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -24,6 +28,10 @@ import java.io.ByteArrayOutputStream
  * Method channel `rest_ui/media`: hasAccess, openAccessSettings, refresh,
  * toggle, next, previous, seek(ms).
  * Event channel `rest_ui/media/events`: `{access: Boolean, session: Map?}`.
+ *
+ * Builds without [MediaListenerService] (the default APK, so Play Protect
+ * lets it install) can't read other apps' sessions. There it sends media
+ * keys instead: play/pause/skip work, but there is no title or artwork.
  */
 class MediaBridge(
     private val context: Context,
@@ -36,6 +44,22 @@ class MediaBridge(
         context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
     private val listener = ComponentName(context, MediaListenerService::class.java)
     private val main = Handler(Looper.getMainLooper())
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    /** Whether this build declares the notification listener. */
+    private val canReadSessions = try {
+        @Suppress("DEPRECATION")
+        context.packageManager.getServiceInfo(listener, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+    private var watchingPlayback = false
+    private val playbackCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) = emit()
+        }
+    } else null
 
     private var sink: EventChannel.EventSink? = null
     private var controller: MediaController? = null
@@ -67,6 +91,19 @@ class MediaBridge(
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (!canReadSessions) {
+            val key = when (call.method) {
+                "toggle" -> if (audio.isMusicActive) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY
+                "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
+                "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                else -> null
+            }
+            if (key != null) {
+                press(key)
+                result.success(null)
+                return
+            }
+        }
         val transport = controller?.transportControls
         when (call.method) {
             "hasAccess" -> result.success(hasAccess())
@@ -114,7 +151,16 @@ class MediaBridge(
         detach()
     }
 
+    /** Android routes media keys to the app that last played. */
+    private fun press(code: Int) {
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        // Pick up the new state where the playback callback doesn't exist.
+        main.postDelayed({ emit() }, 500)
+    }
+
     private fun hasAccess(): Boolean {
+        if (!canReadSessions) return true
         val enabled = Settings.Secure.getString(
             context.contentResolver, "enabled_notification_listeners"
         ) ?: return false
@@ -144,6 +190,13 @@ class MediaBridge(
     }
 
     private fun attach() {
+        if (!canReadSessions) {
+            if (!watchingPlayback && playbackCallback != null) {
+                audio.registerAudioPlaybackCallback(playbackCallback, main)
+                watchingPlayback = true
+            }
+            return
+        }
         if (watchingSessions || !hasAccess()) return
         try {
             manager.addOnActiveSessionsChangedListener(sessionsListener, listener, main)
@@ -155,6 +208,10 @@ class MediaBridge(
     }
 
     private fun detach() {
+        if (watchingPlayback && playbackCallback != null) {
+            audio.unregisterAudioPlaybackCallback(playbackCallback)
+            watchingPlayback = false
+        }
         if (watchingSessions) {
             try {
                 manager.removeOnActiveSessionsChangedListener(sessionsListener)
@@ -191,7 +248,19 @@ class MediaBridge(
         val out = sink ?: return
         val access = hasAccess()
         if (!access && watchingSessions) detach()
-        out.success(mapOf("access" to access, "session" to describe(controller)))
+        val session = if (canReadSessions) describe(controller) else keysOnly()
+        out.success(mapOf("access" to access, "session" to session))
+    }
+
+    /** Without session access all we know is whether audio is playing. */
+    private fun keysOnly(): Map<String, Any?> {
+        val playing = audio.isMusicActive
+        return mapOf(
+            "title" to if (playing) "Playing" else "Paused",
+            "artist" to "Play, pause and skip whatever app is playing",
+            "appName" to "Media controls",
+            "playing" to playing,
+        )
     }
 
     private fun describe(c: MediaController?): Map<String, Any?>? {

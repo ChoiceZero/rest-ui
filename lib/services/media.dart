@@ -68,6 +68,13 @@ class NowPlaying {
   }
 }
 
+/// Whether this Android build declares notification access, which reads
+/// other apps' media sessions. Play Protect blocks sideloaded apps that
+/// declare it, so only builds made with `--dart-define=MEDIA_ACCESS=true`
+/// do (see android/app/build.gradle.kts). Without it the app sends media
+/// keys: play/pause/skip, with no title or artwork.
+const kAndroidMediaAccess = bool.fromEnvironment('MEDIA_ACCESS');
+
 /// A source of the device's now-playing state.
 abstract class MediaBackend {
   /// Emits `{access: bool, session: Map?}` like the native bridges.
@@ -123,9 +130,15 @@ class MediaService extends ChangeNotifier {
   /// another app.
   bool get playsFiles => _backend is LocalPlayerBackend;
 
+  bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   /// Android needs the user to grant notification access; elsewhere it's
   /// implicit.
-  bool get needsAccessGrant => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get needsAccessGrant => _android && kAndroidMediaAccess;
+
+  /// Android without notification access: play/pause/skip only, no title,
+  /// artwork or seek bar.
+  bool get controlsOnly => _android && !kAndroidMediaAccess && supported;
 
   StreamSubscription<Object?>? _sub;
   bool _disposed = false;

@@ -41,7 +41,8 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context).settings;
-    final music = AppScope.of(context).media.supported;
+    final media = AppScope.of(context).media;
+    final music = media.supported;
     return Scaffold(
       backgroundColor: Colors.black,
       body: RestBackground(
@@ -105,8 +106,10 @@ class _SetupScreenState extends State<SetupScreen> {
                       title: music ? 'Weather & music' : 'Weather',
                       subtitle: !music
                           ? 'Use your location or pick a city.'
-                          : 'Location powers the weather widget. Notification access lets Rest UI '
-                              'show and control what’s playing.',
+                          : media.controlsOnly
+                              ? 'Location powers the weather widget.'
+                              : 'Location powers the weather widget. Notification access lets Rest UI '
+                                  'show and control what’s playing.',
                       child: const _PermissionsStep(),
                     ),
                   ],
