@@ -69,6 +69,16 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > android/key.properties
       - run: flutter pub get
+      - name: Cap Gradle memory
+        # android/gradle.properties asks for an 8 GB heap, which the Kotlin
+        # daemon copies; across three builds that starves the 16 GB runner
+        # until it drops offline. The user-level file takes precedence.
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G -XX:+HeapDumpOnOutOfMemoryError"
+            echo "kotlin.daemon.jvmargs=-Xmx2G"
+          } >> ~/.gradle/gradle.properties
       - name: Build
         run: |
           flutter build apk --release --build-name "$V" --build-number "$N"
