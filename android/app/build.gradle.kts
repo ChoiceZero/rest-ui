@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -14,6 +15,17 @@ val keystoreProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
+
+// Now playing needs a notification listener to read other apps' media
+// sessions, but Play Protect blocks sideloaded apps that declare one ("App
+// blocked to protect your device"). Only builds made with
+// --dart-define=MEDIA_ACCESS=true get it; lib/services/media_platform_io.dart
+// reads the same flag. The Flutter tool passes dart-defines base64-encoded.
+val mediaAccess = (findProperty("dart-defines") as String?).orEmpty()
+    .split(',')
+    .filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it)) }
+    .contains("MEDIA_ACCESS=true")
 
 android {
     namespace = "com.choicezero.rest_ui"
@@ -54,6 +66,12 @@ android {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (mediaAccess) variant.sources.manifests.addStaticManifestFile("src/mediaAccess/AndroidManifest.xml")
     }
 }
 

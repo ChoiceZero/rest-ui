@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
@@ -524,7 +523,7 @@ class MusicAccessTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = AppScope.of(context).media;
-    if (kIsWeb) return const SizedBox.shrink();
+    if (!media.supported) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: media,
       builder: (context, _) => ListTile(

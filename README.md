@@ -30,7 +30,7 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 |---|---|---|---|---|
 | Clock (digital / analog) | ✓ | ✓ | ✓ | ✓ |
 | Weather (Open-Meteo, no API key) | ✓ | ✓ | ✓ | ✓ |
-| Control what the device is playing | ✓ | ✓ | — | — |
+| Control what the device is playing | ✓* | ✓ | — | — |
 | Play and control music files from the device | — | — | ✓ | — |
 | Calendar | ✓ | ✓ | ✓ | ✓ |
 | Favorite links | ✓ | ✓ | ✓ | ✓ |
@@ -43,6 +43,13 @@ macOS gives apps no way to see or control other apps' playback, so there Now
 playing plays audio files you open from the device instead. Browsers can't
 either, so the web build has no music player.
 
+\* On Android, reading other apps' playback needs notification access, and
+Play Protect blocks any app that asks for it when you install it from a
+browser or file manager ("App blocked to protect your device"). So the main
+APK leaves Now playing out. Each release also has a
+`rest-ui-<version>-android-media-access.apk` that keeps it. Install that one
+with `adb install`, or turn off Play Protect scanning first.
+
 ## Pages
 
 Swipe horizontally between pages, and swipe vertically inside a stack.
@@ -54,7 +61,8 @@ Tap anywhere to show the settings button.
 - **Calendar**: today in big type next to the month, with the week number.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for
   whatever is playing on the device, in any app:
-  - **Android**: through notification access.
+  - **Android**: through notification access, only in the
+    `android-media-access` APK (see below).
   - **Windows**: through the system media controls.
   - **Linux**: through MPRIS.
   - **macOS**: audio files you open from the device, played by Rest UI.
@@ -113,6 +121,7 @@ On Linux, timer chimes play through GStreamer (`gstreamer1.0-plugins-good`).
 flutter pub get
 flutter run                      # Android device
 flutter build apk                # Android
+flutter build apk --dart-define=MEDIA_ACCESS=true   # Android with Now playing
 flutter build web --release      # static site in build/web
 flutter build linux              # or windows / macos
 tool/make_icons.sh               # regenerate every icon from assets/icon.svg

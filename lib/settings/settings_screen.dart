@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -133,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                           ]),
-                          if (!kIsWeb) const SettingsSection(title: 'Music', children: [MusicAccessTile()]),
+                          if (AppScope.of(context).media.supported) const SettingsSection(title: 'Music', children: [MusicAccessTile()]),
                           SettingsSection(title: 'About', children: [
                             const ListTile(
                               leading: Icon(Icons.code_rounded),

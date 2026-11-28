@@ -8,8 +8,14 @@ import 'package:http/http.dart' as http;
 import 'local_player.dart';
 import 'media.dart';
 
+/// Android reads other apps' playback through notification access, which gets
+/// a sideloaded APK blocked by Play Protect. Only builds made with
+/// `--dart-define=MEDIA_ACCESS=true` declare it (see android/app/build.gradle.kts).
+const _androidMediaAccess = bool.fromEnvironment('MEDIA_ACCESS');
+
 MediaBackend? platformMediaBackend() {
-  if (Platform.isAndroid || Platform.isWindows) return ChannelMediaBackend();
+  if (Platform.isAndroid) return _androidMediaAccess ? ChannelMediaBackend() : null;
+  if (Platform.isWindows) return ChannelMediaBackend();
   if (Platform.isLinux) return MprisMediaBackend();
   // macOS has no public API for other apps' playback: play files instead.
   return LocalPlayerBackend();
