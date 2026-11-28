@@ -31,17 +31,17 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 | Clock (digital / analog) | ✓ | ✓ | ✓ | ✓ |
 | Weather (Open-Meteo, no API key) | ✓ | ✓ | ✓ | ✓ |
 | Control what the device is playing | ✓ | ✓ | — | — |
-| Play and control music files from the device | — | — | ✓ | ✓ |
+| Play and control music files from the device | — | — | ✓ | — |
 | Calendar | ✓ | ✓ | ✓ | ✓ |
+| Favorite links | ✓ | ✓ | ✓ | ✓ |
 | Battery | ✓ | — | — | — |
 | Timer, stopwatch, Pomodoro | ✓ | ✓ | ✓ | ✓ |
 | Landscape photos | ✓ | ✓ | ✓ | ✓ |
 | Link to this repo | — | — | — | ✓ |
 
-Browsers and macOS give apps no way to see or control other apps' playback,
-so there Now playing plays audio files you open from the device instead. On
-the web it shows up in the system media controls, so media keys, the lock
-screen and headphone buttons control it too.
+macOS gives apps no way to see or control other apps' playback, so there Now
+playing plays audio files you open from the device instead. Browsers can't
+either, so the web build has no music player.
 
 ## Pages
 
@@ -50,14 +50,17 @@ Tap anywhere to show the settings button.
 
 - **Clock**: one full-screen clock.
 - **Info**: the simple text-only view with weather, battery and a mini
-  player (the web build opens here first).
+  player (the web build opens here first, without the player).
 - **Calendar**: today in big type next to the month, with the week number.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for
   whatever is playing on the device, in any app:
   - **Android**: through notification access.
   - **Windows**: through the system media controls.
   - **Linux**: through MPRIS.
-  - **Web and macOS**: audio files you open from the device, played by Rest UI.
+  - **macOS**: audio files you open from the device, played by Rest UI.
+  - Not on the web.
+- **Links**: tiles for your favorite websites. Tap one to open it, tap
+  **Add link** to add one, and long-press a tile to rename or remove it.
 - **Timer**, **Stopwatch** (with laps) and **Pomodoro** (configurable
   focus/break lengths). They keep running while you're on other pages: a pill
   at the top shows what's active, and the timer page comes forward when it

@@ -13,6 +13,7 @@ import '../settings/settings.dart';
 import '../settings/settings_screen.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
+import 'links_page.dart';
 import 'pages.dart';
 import 'tool_pages.dart';
 
@@ -22,6 +23,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.info => 'Info',
         StandbyPage.calendar => 'Calendar',
         StandbyPage.nowPlaying => 'Now playing',
+        StandbyPage.links => 'Links',
         StandbyPage.timer => 'Timer',
         StandbyPage.stopwatch => 'Stopwatch',
         StandbyPage.pomodoro => 'Pomodoro',
@@ -33,6 +35,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.info => Icons.notes_rounded,
         StandbyPage.calendar => Icons.calendar_month_rounded,
         StandbyPage.nowPlaying => Icons.graphic_eq_rounded,
+        StandbyPage.links => Icons.link_rounded,
         StandbyPage.timer => Icons.hourglass_bottom_rounded,
         StandbyPage.stopwatch => Icons.timer_outlined,
         StandbyPage.pomodoro => Icons.self_improvement_rounded,
@@ -231,6 +234,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
         StandbyPage.info => InfoPage(settings: s),
         StandbyPage.calendar => const CalendarPage(),
         StandbyPage.nowPlaying => const NowPlayingPage(),
+        StandbyPage.links => LinksPage(settings: s),
         StandbyPage.timer => const TimerPage(),
         StandbyPage.stopwatch => const StopwatchPage(),
         StandbyPage.pomodoro => const PomodoroPage(),

@@ -103,8 +103,9 @@ class ChannelMediaBackend implements MediaBackend {
 
 /// Reads and controls whatever is playing on the device: Android via
 /// notification access, Windows via the system media controls, Linux via
-/// MPRIS. Browsers and macOS can't see other apps' playback, so there it
-/// plays audio files from the device itself.
+/// MPRIS. macOS can't see other apps' playback, so there it plays audio
+/// files from the device itself. Browsers can't either, so the web build has
+/// no player at all.
 class MediaService extends ChangeNotifier {
   MediaService({MediaBackend? backend}) : _backend = backend ?? platformMediaBackend() {
     final backend = _backend;

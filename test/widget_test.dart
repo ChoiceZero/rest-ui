@@ -42,7 +42,32 @@ void main() {
       'volume': 0.5,
     });
     expect(s.backgroundFx, BackgroundFx.dotWaves);
-    expect(s.pages, [StandbyPage.calendar, StandbyPage.nowPlaying, StandbyPage.scenery]);
+    expect(s.pages, [StandbyPage.calendar, StandbyPage.nowPlaying, StandbyPage.links, StandbyPage.scenery]);
     expect(s.scenePhoto, isNull);
+  });
+
+  test('favorite links survive a JSON round trip and bad ones are dropped', () {
+    const links = [FavoriteLink(name: 'News', url: 'https://example.com/news')];
+    final restored = Settings.fromJson(const Settings(links: links, pages: [StandbyPage.clock]).toJson());
+    expect(restored.links, links);
+    // Saved with the links page switched off: it stays off.
+    expect(restored.pages, [StandbyPage.clock]);
+    final bad = Settings.fromJson({
+      'links': [
+        {'name': 'Ok', 'url': 'example.org'},
+        {'name': 'Bad', 'url': 'not a url'},
+        'junk',
+      ],
+    });
+    expect(bad.links, const [FavoriteLink(name: 'Ok', url: 'https://example.org')]);
+  });
+
+  test('typed web addresses become absolute http(s) URLs', () {
+    expect(normalizeUrl(' example.com/news '), 'https://example.com/news');
+    expect(normalizeUrl('http://example.com'), 'http://example.com');
+    expect(normalizeUrl('ftp://example.com'), isNull);
+    expect(normalizeUrl('javascript:alert(1)'), isNull);
+    expect(normalizeUrl('localhost'), isNull);
+    expect(normalizeUrl(''), isNull);
   });
 }

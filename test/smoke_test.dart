@@ -304,6 +304,43 @@ void main() {
     });
   }
 
+  testWidgets('links page adds, edits and removes a favorite link', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.links]),
+      sizes['landscape']!,
+    );
+    expect(find.text('Add the sites you open most.'), findsOneWidget);
+
+    await tester.tap(find.text('Add link'));
+    await _settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Web address'), 'not a url');
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    expect(find.text('Enter a web address, like example.com'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Web address'), 'www.example.com/news');
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    expect(settings.value.links, const [FavoriteLink(name: 'example.com', url: 'https://www.example.com/news')]);
+    expect(find.text('example.com'), findsNWidgets(2)); // name and host
+
+    await tester.longPress(find.text('example.com').first);
+    await _settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Name (optional)'), 'News');
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    expect(settings.value.links.single.name, 'News');
+    expect(find.text('News'), findsOneWidget);
+
+    await tester.longPress(find.text('News'));
+    await _settle(tester);
+    await tester.tap(find.text('Remove'));
+    await _settle(tester);
+    expect(settings.value.links, isEmpty);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
   test('ISO week numbers', () {
     expect(isoWeek(DateTime(2026, 1, 1)), 1);
     expect(isoWeek(DateTime(2027, 1, 1)), 53);
