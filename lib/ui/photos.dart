@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'effects.dart';
+
 /// Light of day a photo was taken in, used to match it to the clock.
 enum PhotoMood { day, golden, night }
 
@@ -66,24 +68,23 @@ class PhotoScene extends StatefulWidget {
   State<PhotoScene> createState() => _PhotoSceneState();
 }
 
-class _PhotoSceneState extends State<PhotoScene> with SingleTickerProviderStateMixin {
+class _PhotoSceneState extends State<PhotoScene> {
   late ScenePhoto _photo = resolvePhoto(widget.photoId, DateTime.now());
   Timer? _timer;
-  late final _drift = AnimationController(vsync: this, duration: const Duration(seconds: 70));
+
+  /// One way across the photo, in seconds.
+  static const _driftSeconds = 70.0;
 
   @override
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
-    if (widget.motion) _drift.repeat(reverse: true);
   }
 
   @override
   void didUpdateWidget(PhotoScene old) {
     super.didUpdateWidget(old);
     if (old.photoId != widget.photoId) _refresh();
-    if (widget.motion && !_drift.isAnimating) _drift.repeat(reverse: true);
-    if (!widget.motion) _drift.stop();
   }
 
   void _refresh() {
@@ -94,7 +95,6 @@ class _PhotoSceneState extends State<PhotoScene> with SingleTickerProviderStateM
   @override
   void dispose() {
     _timer?.cancel();
-    _drift.dispose();
     super.dispose();
   }
 
@@ -115,23 +115,38 @@ class _PhotoSceneState extends State<PhotoScene> with SingleTickerProviderStateM
       AnimatedSwitcher(
         duration: const Duration(seconds: 2),
         layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
-        child: AnimatedBuilder(
+        child: KeyedSubtree(
           key: ValueKey(_photo.id),
-          animation: _drift,
-          child: image,
-          builder: (context, child) {
-            final t = Curves.easeInOutSine.transform(_drift.value);
-            return Transform.scale(
-              scale: 1.04 + 0.08 * t,
-              alignment: Alignment.lerp(const Alignment(-0.6, -0.3), const Alignment(0.6, 0.3), t)!,
-              child: child,
-            );
-          },
+          child: widget.motion
+              // The drift moves a fraction of a pixel per frame, so a low
+              // frame rate looks the same and spares low-power devices.
+              ? FxTime(
+                  fps: 15,
+                  builder: (context, seconds) => AnimatedBuilder(
+                    animation: seconds,
+                    child: image,
+                    builder: (context, child) {
+                      // Ping-pong 0 → 1 → 0, one leg every [_driftSeconds].
+                      final leg = seconds.value / _driftSeconds % 2;
+                      return _drifted(leg > 1 ? 2 - leg : leg, child!);
+                    },
+                  ),
+                )
+              : _drifted(0, image),
         ),
       ),
       if (widget.dim > 0) ColoredBox(color: Colors.black.withValues(alpha: widget.dim)),
     ]);
   }
+}
+
+Widget _drifted(double progress, Widget child) {
+  final t = Curves.easeInOutSine.transform(progress);
+  return Transform.scale(
+    scale: 1.04 + 0.08 * t,
+    alignment: Alignment.lerp(const Alignment(-0.6, -0.3), const Alignment(0.6, 0.3), t)!,
+    child: child,
+  );
 }
 
 /// "Photo: name" caption for the current photo.
