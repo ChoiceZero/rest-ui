@@ -1,5 +1,5 @@
-import 'local_player.dart';
 import 'media.dart';
 
-/// Browsers can't see other apps' playback: play files from the device.
-MediaBackend? platformMediaBackend() => LocalPlayerBackend();
+/// Browsers can't see or control other apps' playback, so the web build has
+/// no media player.
+MediaBackend? platformMediaBackend() => null;

@@ -17,7 +17,7 @@ enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, photo }
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
 
 /// Swipeable standby pages, in display order.
-enum StandbyPage { clock, info, calendar, nowPlaying, timer, stopwatch, pomodoro, scenery }
+enum StandbyPage { clock, info, calendar, nowPlaying, links, timer, stopwatch, pomodoro, scenery }
 
 /// Names used by earlier versions, mapped to their replacements.
 const _legacyFx = {'waves': 'dotWaves', 'particles': 'dotRipples', 'aurora': 'dotTerrain', 'scenery': 'photo'};
@@ -53,6 +53,43 @@ class Place {
   }
 }
 
+/// A website on the favorite links page.
+@immutable
+class FavoriteLink {
+  const FavoriteLink({required this.name, required this.url});
+
+  final String name;
+
+  /// Always an absolute http(s) URL; see [normalizeUrl].
+  final String url;
+
+  Map<String, Object> toJson() => {'name': name, 'url': url};
+
+  static FavoriteLink? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final name = json['name'], url = json['url'];
+    if (name is! String || url is! String) return null;
+    final normalized = normalizeUrl(url);
+    return normalized == null ? null : FavoriteLink(name: name, url: normalized);
+  }
+
+  @override
+  bool operator ==(Object other) => other is FavoriteLink && other.name == name && other.url == url;
+
+  @override
+  int get hashCode => Object.hash(name, url);
+}
+
+/// Turns what someone typed ("example.com/news") into an absolute http(s)
+/// URL, or `null` if it can't be one.
+String? normalizeUrl(String input) {
+  final text = input.trim();
+  if (text.isEmpty || text.contains(' ')) return null;
+  final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+  if (uri == null || !(uri.isScheme('http') || uri.isScheme('https')) || !uri.host.contains('.')) return null;
+  return uri.toString();
+}
+
 /// Immutable snapshot of every user preference.
 @immutable
 class Settings {
@@ -84,6 +121,7 @@ class Settings {
     this.pomodoroLong = 15,
     this.pomodoroRounds = 4,
     this.pomodoroAutoStart = true,
+    this.links = const [],
   });
 
   /// Onboarding has been completed at least once.
@@ -139,6 +177,9 @@ class Settings {
   final int pomodoroRounds;
   final bool pomodoroAutoStart;
 
+  /// Websites on the favorite links page, in the order they were added.
+  final List<FavoriteLink> links;
+
   Settings copyWith({
     bool? setupDone,
     UiStyle? uiStyle,
@@ -167,6 +208,7 @@ class Settings {
     int? pomodoroLong,
     int? pomodoroRounds,
     bool? pomodoroAutoStart,
+    List<FavoriteLink>? links,
   }) {
     return Settings(
       setupDone: setupDone ?? this.setupDone,
@@ -196,6 +238,7 @@ class Settings {
       pomodoroLong: pomodoroLong ?? this.pomodoroLong,
       pomodoroRounds: pomodoroRounds ?? this.pomodoroRounds,
       pomodoroAutoStart: pomodoroAutoStart ?? this.pomodoroAutoStart,
+      links: links == null ? this.links : List.unmodifiable(links),
     );
   }
 
@@ -227,6 +270,7 @@ class Settings {
         'pomodoroLong': pomodoroLong,
         'pomodoroRounds': pomodoroRounds,
         'pomodoroAutoStart': pomodoroAutoStart,
+        'links': [for (final l in links) l.toJson()],
       };
 
   factory Settings.fromJson(Map<String, Object?> j) {
@@ -264,6 +308,8 @@ class Settings {
       pages: _normalizePages([
         for (final name in (j['pages'] is List ? j['pages'] as List : StandbyPage.values.map((p) => p.name)))
           ...StandbyPage.values.where((p) => p.name == (_legacyPages[name] ?? name)),
+        // Settings saved before the links page existed: switch it on.
+        if (j['pages'] is List && j['links'] == null) StandbyPage.links,
       ]),
       scenePhoto: j['scenePhoto'] as String?,
       sounds: pick('sounds', d.sounds),
@@ -273,6 +319,10 @@ class Settings {
       pomodoroLong: pick('pomodoroLong', d.pomodoroLong).clamp(1, 60),
       pomodoroRounds: pick('pomodoroRounds', d.pomodoroRounds).clamp(1, 12),
       pomodoroAutoStart: pick('pomodoroAutoStart', d.pomodoroAutoStart),
+      links: List.unmodifiable([
+        if (j['links'] is List)
+          for (final l in j['links'] as List) ?FavoriteLink.fromJson(l),
+      ]),
     );
   }
 

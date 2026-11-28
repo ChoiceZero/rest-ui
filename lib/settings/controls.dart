@@ -613,12 +613,14 @@ class PagesControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = controller.value.pages;
+    final media = AppScope.of(context).media;
     return Column(children: [
       for (final page in StandbyPage.values)
+        if (page != StandbyPage.nowPlaying || media.supported)
         SwitchListTile(
           secondary: Icon(page.icon),
           title: Text(page.label),
-          subtitle: page == StandbyPage.nowPlaying && AppScope.of(context).media.playsFiles
+          subtitle: page == StandbyPage.nowPlaying && media.playsFiles
               ? const Text('Plays audio files from this device')
               : null,
           value: enabled.contains(page),

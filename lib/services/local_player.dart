@@ -5,7 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import 'media.dart';
-import 'media_session.dart';
 
 /// One audio file picked from the device.
 @immutable
@@ -73,15 +72,12 @@ class _AudioPlayersEngine implements AudioEngine {
   void dispose() => _player.dispose();
 }
 
-/// Plays audio files from this device, for platforms that can't see other
-/// apps' playback (browsers, macOS). On the web it also feeds the browser's
-/// Media Session, so media keys, the lock screen and the system media
-/// controls drive it too.
+/// Plays audio files from this device, for macOS, which can't see other
+/// apps' playback.
 class LocalPlayerBackend implements MediaBackend {
-  LocalPlayerBackend({AudioEngine? engine, Future<List<LocalTrack>> Function()? pick, MediaSessionBridge? session})
+  LocalPlayerBackend({AudioEngine? engine, Future<List<LocalTrack>> Function()? pick})
       : _engine = engine ?? _AudioPlayersEngine(),
-        _pick = pick ?? _pickFiles,
-        _session = session ?? MediaSessionBridge() {
+        _pick = pick ?? _pickFiles {
     _subs.addAll([
       _engine.onPlaying.listen((p) {
         _playing = p;
@@ -96,18 +92,10 @@ class LocalPlayerBackend implements MediaBackend {
         onError: (_) {},
       ),
     ]);
-    _session.bind(
-      play: () => _playing ? null : command('toggle'),
-      pause: () => _playing ? command('toggle') : null,
-      next: () => command('next'),
-      previous: () => command('previous'),
-      seek: (to) => command('seek', to.inMilliseconds),
-    );
   }
 
   final AudioEngine _engine;
   final Future<List<LocalTrack>> Function() _pick;
-  final MediaSessionBridge _session;
   final _controller = StreamController<Map<Object?, Object?>>.broadcast();
   final _subs = <StreamSubscription<Object?>>[];
 
@@ -201,7 +189,6 @@ class LocalPlayerBackend implements MediaBackend {
         'canSeek': _duration > Duration.zero,
       },
     });
-    _session.update(title: title, album: album, playing: _playing, position: position, duration: _duration);
   }
 
   @override
@@ -210,7 +197,6 @@ class LocalPlayerBackend implements MediaBackend {
       s.cancel();
     }
     _controller.close();
-    _session.dispose();
     _engine.dispose();
   }
 }
