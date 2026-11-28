@@ -46,9 +46,11 @@ either, so the web build has no music player.
 \* On Android, reading other apps' playback needs notification access, and
 Play Protect blocks any app that asks for it when you install it from a
 browser or file manager ("App blocked to protect your device"). So the main
-APK leaves Now playing out. Each release also has a
-`rest-ui-<version>-android-media-access.apk` that keeps it. Install that one
-with `adb install`, or turn off Play Protect scanning first.
+APK does without it: Now playing and the mini player play, pause and skip
+whatever app is playing, but show no title, artwork or seek bar. Each release
+also has a `rest-ui-<version>-android-media-access.apk` with the full Now
+playing. Install that one with `adb install`, or turn off Play Protect
+scanning first.
 
 ## Pages
 
@@ -61,8 +63,8 @@ Tap anywhere to show the settings button.
 - **Calendar**: today in big type next to the month, with the week number.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for
   whatever is playing on the device, in any app:
-  - **Android**: through notification access, only in the
-    `android-media-access` APK (see below).
+  - **Android**: through notification access in the `android-media-access`
+    APK. The main APK only plays, pauses and skips (see above).
   - **Windows**: through the system media controls.
   - **Linux**: through MPRIS.
   - **macOS**: audio files you open from the device, played by Rest UI.
