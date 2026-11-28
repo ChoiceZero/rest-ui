@@ -80,7 +80,12 @@ jobs:
             echo "kotlin.daemon.jvmargs=-Xmx2G"
           } >> ~/.gradle/gradle.properties
       - name: Build
+        # The default APKs leave out notification access so Play Protect lets
+        # them install; a separate APK keeps it for Now playing.
         run: |
+          flutter build apk --release --build-name "$V" --build-number "$N" --dart-define=MEDIA_ACCESS=true
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/rest-ui-$V-android-media-access.apk"
           flutter build apk --release --build-name "$V" --build-number "$N"
           flutter build apk --release --split-per-abi --build-name "$V" --build-number "$N"
           flutter build appbundle --release --build-name "$V" --build-number "$N"
@@ -242,6 +247,7 @@ jobs:
           | Platform | File |
           |---|---|
           | Android | \`rest-ui-$V-android.apk\` (universal) or the per-ABI APKs (most phones: \`arm64-v8a\`) |
+          | Android + Now playing | \`rest-ui-$V-android-media-access.apk\`: also shows and controls what other apps play. It needs notification access, so Play Protect blocks it when installed from a browser or file manager; install it with \`adb install\` or turn Play Protect scanning off first |
           | Windows | \`rest-ui-$V-windows-x64-setup.exe\` installer, or the portable \`.zip\` |
           | macOS | \`rest-ui-$V-macos.dmg\` (universal) |
           | Linux | \`rest-ui-$V-linux-amd64.deb\` or the portable \`.tar.gz\` |

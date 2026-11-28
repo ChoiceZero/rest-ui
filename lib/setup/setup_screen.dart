@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
@@ -42,6 +41,7 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context).settings;
+    final music = AppScope.of(context).media.supported;
     return Scaffold(
       backgroundColor: Colors.black,
       body: RestBackground(
@@ -68,7 +68,8 @@ class _SetupScreenState extends State<SetupScreen> {
                     _Step(
                       title: 'Rest UI',
                       subtitle: 'A calm, always-on display for your desk or nightstand. '
-                          'Swipe between a big clock, a simple info view, a calendar and your music.',
+                          'Swipe between a big clock, a simple info view, a calendar'
+                          '${music ? ' and your music' : ' and your links'}.',
                       child: SizedBox(height: 160, child: DigitalClock(settings: controller.value)),
                     ),
                     _Step(
@@ -101,8 +102,8 @@ class _SetupScreenState extends State<SetupScreen> {
                       ),
                     ),
                     _Step(
-                      title: kIsWeb ? 'Weather' : 'Weather & music',
-                      subtitle: kIsWeb
+                      title: music ? 'Weather & music' : 'Weather',
+                      subtitle: !music
                           ? 'Use your location or pick a city.'
                           : 'Location powers the weather widget. Notification access lets Rest UI '
                               'show and control what’s playing.',
@@ -221,7 +222,7 @@ class _PermissionsStepState extends State<_PermissionsStep> {
             onChanged: (v) => controller.update((s) => s.copyWith(tempUnit: v)),
           ),
         ),
-        if (!kIsWeb) const MusicAccessTile(),
+        if (AppScope.of(context).media.supported) const MusicAccessTile(),
       ]),
     );
   }

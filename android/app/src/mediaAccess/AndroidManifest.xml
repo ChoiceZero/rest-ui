@@ -1,0 +1,18 @@
+<!-- Merged in only for builds made with dart-define MEDIA_ACCESS=true (see
+     app/build.gradle.kts). Play Protect blocks sideloaded apps that declare a
+     notification listener, so the default APK leaves it out. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Lets the user grant Notification access so Rest UI can show and
+             control what other apps are playing. -->
+        <service
+            android:name="com.choicezero.rest_ui.MediaListenerService"
+            android:label="Rest UI now playing"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
