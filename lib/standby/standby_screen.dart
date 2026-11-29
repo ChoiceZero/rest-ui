@@ -54,6 +54,24 @@ List<StandbyPage> orderedPages(Settings s, {required bool mediaSupported}) {
   return pages;
 }
 
+/// The tool pages, in the order they sit in their vertical stack.
+const toolStack = [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatch];
+
+/// Groups [pages] into the slots of the horizontal pager. The enabled tool
+/// pages share one slot, where the first of them would be, and are swiped
+/// vertically inside it.
+List<List<StandbyPage>> pageSlots(List<StandbyPage> pages) {
+  final tools = [for (final p in toolStack) if (pages.contains(p)) p];
+  return [
+    for (final p in pages)
+      if (!toolStack.contains(p)) [p] else if (p == pages.firstWhere(toolStack.contains)) tools,
+  ];
+}
+
+String _slotLabel(List<StandbyPage> slot) => slot.length == 1 ? slot.single.label : 'Timers';
+
+IconData _slotIcon(List<StandbyPage> slot) => slot.length == 1 ? slot.single.icon : Icons.av_timer_rounded;
+
 /// The always-on display: swipe horizontally between pages, tap to reveal
 /// the page bar and settings button.
 class StandbyScreen extends StatefulWidget {
@@ -65,12 +83,15 @@ class StandbyScreen extends StatefulWidget {
 
 class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserver {
   final _pages = PageController();
+  /// The slot shown in the horizontal pager, and the page shown inside the
+  /// tool stack.
   int _index = 0;
+  int _stackIndex = 0;
   bool _chromeVisible = true;
   Timer? _hideTimer;
   bool? _wakelockOn;
   TimerStatus? _lastTimerStatus;
-  List<StandbyPage> _order = const [];
+  List<List<StandbyPage>> _slots = const [];
   CountdownService? _countdown;
 
   @override
@@ -143,9 +164,21 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
     _scheduleHide();
   }
 
+  /// The page on screen, inside the tool stack if that is the slot shown.
+  StandbyPage? get _current {
+    final slot = _slots.elementAtOrNull(_index);
+    return slot?[_stackIndex.clamp(0, slot.length - 1)];
+  }
+
   void _goTo(StandbyPage page) {
-    final i = _order.indexOf(page);
-    if (i < 0 || !_pages.hasClients) return;
+    final i = _slots.indexWhere((slot) => slot.contains(page));
+    if (i < 0) return;
+    if (_slots[i].length > 1) setState(() => _stackIndex = _slots[i].indexOf(page));
+    _goToSlot(i);
+  }
+
+  void _goToSlot(int i) {
+    if (!_pages.hasClients) return;
     final motion = AppScope.of(context).settings.value.motion;
     if (motion && (i - _index).abs() <= 2) {
       _pages.animateToPage(i, duration: const Duration(milliseconds: 550), curve: Curves.easeInOutCubicEmphasized);
@@ -157,7 +190,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
 
   Future<void> _openSettings() async {
     _hideTimer?.cancel();
-    final current = _order.elementAtOrNull(_index);
+    final current = _current;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => const SettingsScreen(),
     ));
@@ -166,8 +199,9 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
     // Pages may have been switched on or off: stay on the same page if it
     // still exists.
     final scope = AppScope.of(context);
-    final order = orderedPages(scope.settings.value, mediaSupported: scope.media.supported);
-    final i = current == null ? 0 : order.indexOf(current);
+    final slots = pageSlots(orderedPages(scope.settings.value, mediaSupported: scope.media.supported));
+    final i = current == null ? -1 : slots.indexWhere((slot) => slot.contains(current));
+    if (i >= 0 && slots[i].length > 1) setState(() => _stackIndex = slots[i].indexOf(current!));
     if (_pages.hasClients) _pages.jumpToPage(i < 0 ? 0 : i);
     _scheduleHide();
   }
@@ -180,8 +214,11 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
       builder: (context, _) {
         final s = controller.value;
         _syncWakelock(s.keepScreenOn);
-        _order = orderedPages(s, mediaSupported: AppScope.of(context).media.supported);
-        if (_index >= _order.length) _index = _order.length - 1;
+        final order = orderedPages(s, mediaSupported: AppScope.of(context).media.supported);
+        _slots = pageSlots(order);
+        if (_index >= _slots.length) _index = _slots.length - 1;
+        final stack = _slots.firstWhere((slot) => slot.length > 1, orElse: () => const []);
+        if (_stackIndex >= stack.length) _stackIndex = math.max(0, stack.length - 1);
         return Scaffold(
           backgroundColor: Colors.black,
           body: BurnInGuard(
@@ -193,7 +230,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
                   onTap: _showChrome,
                   child: PageView.builder(
                     controller: _pages,
-                    itemCount: _order.length,
+                    itemCount: _slots.length,
                     onPageChanged: (i) {
                       setState(() => _index = i);
                       _showChrome();
@@ -202,7 +239,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
                       controller: _pages,
                       index: i,
                       style: s.pageTransition,
-                      child: KeyedSubtree(key: ValueKey(_order[i]), child: _buildPage(_order[i], s)),
+                      child: _buildSlot(_slots[i], s),
                     ),
                   ),
                 ),
@@ -214,18 +251,34 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
                   child: const ColoredBox(color: Colors.black),
                 ),
               ),
-              _LiveActivity(current: _order.elementAtOrNull(_index), pages: _order, onTap: _goTo),
+              _LiveActivity(current: _current, pages: order, onTap: _goTo),
               _Chrome(
                 visible: _chromeVisible,
-                pages: _order,
+                slots: _slots,
                 index: _index,
-                onSelect: _goTo,
+                onSelect: _goToSlot,
                 onSettings: _openSettings,
               ),
             ]),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildSlot(List<StandbyPage> slot, Settings s) {
+    if (slot.length == 1) return KeyedSubtree(key: ValueKey(slot.single), child: _buildPage(slot.single, s));
+    return _PageStack(
+      key: const ValueKey('tools'),
+      pages: slot,
+      index: _stackIndex,
+      motion: s.motion,
+      railVisible: _chromeVisible,
+      onChanged: (i) {
+        setState(() => _stackIndex = i);
+        _showChrome();
+      },
+      builder: (page) => _buildPage(page, s),
     );
   }
 
@@ -332,16 +385,16 @@ class _PageTransitionFx extends StatelessWidget {
 class _Chrome extends StatelessWidget {
   const _Chrome({
     required this.visible,
-    required this.pages,
+    required this.slots,
     required this.index,
     required this.onSelect,
     required this.onSettings,
   });
 
   final bool visible;
-  final List<StandbyPage> pages;
+  final List<List<StandbyPage>> slots;
   final int index;
-  final ValueChanged<StandbyPage> onSelect;
+  final ValueChanged<int> onSelect;
   final VoidCallback onSettings;
 
   @override
@@ -364,7 +417,7 @@ class _Chrome extends StatelessWidget {
                 right: 12,
                 child: RestIconButton(icon: Icons.settings_rounded, onPressed: onSettings, tooltip: 'Settings'),
               ),
-              if (pages.length > 1)
+              if (slots.length > 1)
                 Positioned(
                   bottom: 10,
                   left: 12,
@@ -375,11 +428,11 @@ class _Chrome extends StatelessWidget {
                       child: _Bar(
                         glass: glass,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          for (var i = 0; i < pages.length; i++)
+                          for (var i = 0; i < slots.length; i++)
                             Tooltip(
-                              message: pages[i].label,
+                              message: _slotLabel(slots[i]),
                               child: InkResponse(
-                                onTap: () => onSelect(pages[i]),
+                                onTap: () => onSelect(i),
                                 radius: 26,
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 300),
@@ -394,7 +447,7 @@ class _Chrome extends StatelessWidget {
                                   ),
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                                     Icon(
-                                      pages[i].icon,
+                                      _slotIcon(slots[i]),
                                       size: 22,
                                       color: i == index
                                           ? (glass ? Colors.white : scheme.onSecondaryContainer)
@@ -407,7 +460,7 @@ class _Chrome extends StatelessWidget {
                                           ? Padding(
                                               padding: const EdgeInsets.only(left: 8),
                                               child: Text(
-                                                pages[i].label,
+                                                _slotLabel(slots[i]),
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.w700,
                                                   color: glass ? Colors.white : scheme.onSecondaryContainer,
@@ -430,6 +483,139 @@ class _Chrome extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Pages that share one slot of the pager, swiped vertically. A rail on the
+/// right shows where you are, with buttons above and below it that cycle up
+/// and down without swiping.
+class _PageStack extends StatefulWidget {
+  const _PageStack({
+    super.key,
+    required this.pages,
+    required this.index,
+    required this.motion,
+    required this.railVisible,
+    required this.onChanged,
+    required this.builder,
+  });
+
+  final List<StandbyPage> pages;
+  final int index;
+  final bool motion;
+  final bool railVisible;
+  final ValueChanged<int> onChanged;
+  final Widget Function(StandbyPage page) builder;
+
+  @override
+  State<_PageStack> createState() => _PageStackState();
+}
+
+class _PageStackState extends State<_PageStack> {
+  late final _controller = PageController(initialPage: widget.index);
+
+  @override
+  void didUpdateWidget(_PageStack old) {
+    super.didUpdateWidget(old);
+    // Follow a page chosen from outside, such as the timer ringing.
+    if (widget.index != old.index && widget.index != _shown) _show(widget.index);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  int get _shown => _controller.hasClients ? (_controller.page ?? widget.index).round() : widget.index;
+
+  void _show(int i) {
+    if (!_controller.hasClients) return;
+    if (widget.motion) {
+      _controller.animateToPage(i, duration: const Duration(milliseconds: 450), curve: Curves.easeInOutCubicEmphasized);
+    } else {
+      _controller.jumpToPage(i);
+    }
+  }
+
+  /// Moves one page up or down, wrapping around at the ends.
+  void _step(int delta) => _show((_shown + delta) % widget.pages.length);
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.index.clamp(0, widget.pages.length - 1);
+    return Stack(fit: StackFit.expand, children: [
+      PageView.builder(
+        controller: _controller,
+        scrollDirection: Axis.vertical,
+        itemCount: widget.pages.length,
+        onPageChanged: widget.onChanged,
+        itemBuilder: (context, i) => Padding(
+          // Room for the rail.
+          padding: const EdgeInsets.only(right: 24),
+          child: KeyedSubtree(key: ValueKey(widget.pages[i]), child: widget.builder(widget.pages[i])),
+        ),
+      ),
+      IgnorePointer(
+        ignoring: !widget.railVisible,
+        child: AnimatedOpacity(
+          opacity: widget.railVisible ? 1 : 0,
+          duration: const Duration(milliseconds: 400),
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  RestIconButton(
+                    icon: Icons.keyboard_arrow_up_rounded,
+                    size: 36,
+                    tooltip: 'Up',
+                    onPressed: () => _step(-1),
+                  ),
+                  const SizedBox(height: 10),
+                  _StackDots(count: widget.pages.length, index: current),
+                  const SizedBox(height: 10),
+                  RestIconButton(
+                    icon: Icons.keyboard_arrow_down_rounded,
+                    size: 36,
+                    tooltip: 'Down',
+                    onPressed: () => _step(1),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Vertical page indicator: one dot per page, the current one stretched.
+class _StackDots extends StatelessWidget {
+  const _StackDots({required this.count, required this.index});
+
+  final int count;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = RestTheme.of(context).glass;
+    final scheme = Theme.of(context).colorScheme;
+    final on = glass ? Colors.white : scheme.primary;
+    final off = glass ? Colors.white.withValues(alpha: 0.5) : scheme.onSurfaceVariant.withValues(alpha: 0.7);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < count; i++)
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          width: 6,
+          height: i == index ? 20 : 6,
+          decoration: BoxDecoration(color: i == index ? on : off, borderRadius: BorderRadius.circular(3)),
+        ),
+    ]);
   }
 }
 

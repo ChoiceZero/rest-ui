@@ -16,6 +16,7 @@ import 'package:rest_ui/services/timers.dart';
 import 'package:rest_ui/services/weather.dart';
 import 'package:rest_ui/settings/settings.dart';
 import 'package:rest_ui/standby/pages.dart';
+import 'package:rest_ui/standby/standby_screen.dart';
 import 'package:rest_ui/standby/tool_pages.dart';
 import 'package:rest_ui/ui/effects.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -185,11 +186,111 @@ void main() {
       const Settings(setupDone: true),
       sizes['landscape']!,
     );
-    await tester.tap(find.byTooltip('Timer'));
+    await tester.tap(find.byTooltip('Timers'));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Down'));
     await _settle(tester);
     expect(find.byType(TimerPage), findsOneWidget);
 
     settings.update((s) => s.copyWith(uiStyle: UiStyle.glass));
+    await _settle(tester);
+    expect(find.byType(TimerPage), findsOneWidget);
+    await teardown();
+  });
+
+  test('tool pages share one slot of the pager', () {
+    expect(pageSlots(StandbyPage.values), [
+      [StandbyPage.clock],
+      [StandbyPage.info],
+      [StandbyPage.calendar],
+      [StandbyPage.nowPlaying],
+      [StandbyPage.links],
+      [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatch],
+      [StandbyPage.scenery],
+    ]);
+    expect(pageSlots(const [StandbyPage.stopwatch, StandbyPage.scenery]), [
+      [StandbyPage.stopwatch],
+      [StandbyPage.scenery],
+    ]);
+  });
+
+  for (final style in UiStyle.values) {
+    for (final entry in sizes.entries) {
+      testWidgets('tool stack cycles with its buttons and swipes (${style.name}, ${entry.key})', (tester) async {
+        final (_, teardown) = await _boot(
+          tester,
+          Settings(
+            setupDone: true,
+            uiStyle: style,
+            pages: const [StandbyPage.clock, StandbyPage.timer, StandbyPage.stopwatch, StandbyPage.pomodoro],
+          ),
+          entry.value,
+        );
+        // One navbar entry for the three tool pages.
+        expect(find.byTooltip('Timers'), findsOneWidget);
+        expect(find.byTooltip('Pomodoro'), findsNothing);
+        await tester.tap(find.byTooltip('Timers'));
+        await _settle(tester);
+        expect(find.byType(PomodoroPage), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Down'));
+        await _settle(tester);
+        expect(find.byType(TimerPage), findsOneWidget);
+        await tester.tap(find.byTooltip('Down'));
+        await _settle(tester);
+        expect(find.byType(StopwatchPage), findsOneWidget);
+        await tester.tap(find.byTooltip('Down')); // wraps to the top
+        await _settle(tester);
+        expect(find.byType(PomodoroPage), findsOneWidget);
+        await tester.tap(find.byTooltip('Up')); // and back to the bottom
+        await _settle(tester);
+        expect(find.byType(StopwatchPage), findsOneWidget);
+
+        await tester.fling(find.byType(StopwatchPage), const Offset(0, 300), 1000);
+        await _settle(tester);
+        expect(find.byType(TimerPage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await teardown();
+      });
+    }
+  }
+
+  testWidgets('the tool stack keeps its page across horizontal swipes', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.clock, StandbyPage.timer, StandbyPage.stopwatch, StandbyPage.scenery]),
+      sizes['landscape']!,
+    );
+    Future<void> swipe(double dx) async {
+      await tester.fling(find.byType(PageView).first, Offset(dx, 0), 1000);
+      await _settle(tester);
+    }
+
+    await swipe(-400); // to the stack
+    await swipe(-400); // to scenery
+    await swipe(400); // back to the stack
+    expect(find.byType(TimerPage), findsOneWidget);
+    await tester.tap(find.byTooltip('Down'));
+    await _settle(tester);
+    expect(find.byType(StopwatchPage), findsOneWidget);
+    await swipe(400); // to the clock
+    await swipe(-400); // back to the stack
+    expect(find.byType(StopwatchPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets('the live pill of a running timer jumps to it inside the stack', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.clock, StandbyPage.timer, StandbyPage.pomodoro]),
+      sizes['landscape']!,
+    );
+    AppScope.of(tester.element(find.byType(StandbyScreen))).countdown.start();
+    await tester.tap(find.byTooltip('Timers'));
+    await _settle(tester);
+    expect(find.byType(PomodoroPage), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.hourglass_bottom_rounded).first); // the pill
     await _settle(tester);
     expect(find.byType(TimerPage), findsOneWidget);
     await teardown();
