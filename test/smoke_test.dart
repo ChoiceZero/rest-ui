@@ -255,6 +255,31 @@ void main() {
     }
   }
 
+  testWidgets('the tool stack keeps its page across horizontal swipes', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.clock, StandbyPage.timer, StandbyPage.stopwatch, StandbyPage.scenery]),
+      sizes['landscape']!,
+    );
+    Future<void> swipe(double dx) async {
+      await tester.fling(find.byType(PageView).first, Offset(dx, 0), 1000);
+      await _settle(tester);
+    }
+
+    await swipe(-400); // to the stack
+    await swipe(-400); // to scenery
+    await swipe(400); // back to the stack
+    expect(find.byType(TimerPage), findsOneWidget);
+    await tester.tap(find.byTooltip('Down'));
+    await _settle(tester);
+    expect(find.byType(StopwatchPage), findsOneWidget);
+    await swipe(400); // to the clock
+    await swipe(-400); // back to the stack
+    expect(find.byType(StopwatchPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
   testWidgets('the live pill of a running timer jumps to it inside the stack', (tester) async {
     final (_, teardown) = await _boot(
       tester,
