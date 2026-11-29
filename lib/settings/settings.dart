@@ -17,12 +17,14 @@ enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, photo }
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
 
 /// Swipeable standby pages, in display order.
-enum StandbyPage { clock, info, calendar, nowPlaying, links, timer, stopwatch, pomodoro, scenery }
+enum StandbyPage { clock, info, calendar, weather, nowPlaying, links, timer, stopwatch, pomodoro, scenery }
 
 /// Names used by earlier versions, mapped to their replacements.
 const _legacyFx = {'waves': 'dotWaves', 'particles': 'dotRipples', 'aurora': 'dotTerrain', 'scenery': 'photo'};
 // The calendar took the widgets page's place.
 const _legacyPages = {'player': 'nowPlaying', 'widgets': 'calendar'};
+// Every page that existed before settings recorded `knownPages`.
+const _pagesBeforeKnown = {'clock', 'info', 'calendar', 'nowPlaying', 'links', 'timer', 'stopwatch', 'pomodoro', 'scenery'};
 
 /// Accent used when the platform has no dynamic (wallpaper) colours.
 const accentSeeds = <int>[
@@ -262,6 +264,8 @@ class Settings {
         'pageTransition': pageTransition.name,
         'motion': motion,
         'pages': [for (final p in pages) p.name],
+        // Lets a later version switch on pages added after this save.
+        'knownPages': [for (final p in StandbyPage.values) p.name],
         'scenePhoto': scenePhoto,
         'sounds': sounds,
         'timerMinutes': timerMinutes,
@@ -285,6 +289,8 @@ class Settings {
       final name = key == 'backgroundFx' ? _legacyFx[v] ?? v : v;
       return values.where((e) => e.name == name).firstOrNull ?? fallback;
     }
+
+    final Iterable<Object?> knownPages = j['knownPages'] is List ? j['knownPages'] as List : _pagesBeforeKnown;
 
     return Settings(
       setupDone: pick('setupDone', d.setupDone),
@@ -310,6 +316,8 @@ class Settings {
           ...StandbyPage.values.where((p) => p.name == (_legacyPages[name] ?? name)),
         // Settings saved before the links page existed: switch it on.
         if (j['pages'] is List && j['links'] == null) StandbyPage.links,
+        // Pages added since the save: switch them on.
+        if (j['pages'] is List) ...StandbyPage.values.where((p) => !knownPages.contains(p.name)),
       ]),
       scenePhoto: j['scenePhoto'] as String?,
       sounds: pick('sounds', d.sounds),

@@ -61,6 +61,8 @@ Tap anywhere to show the settings button.
 - **Info**: the simple text-only view with weather, battery and a mini
   player (the web build opens here first, without the player).
 - **Calendar**: today in big type next to the month, with the week number.
+- **Weather**: the temperature and sky now in big type, today's high, low
+  and feels-like, and the next six hours.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for
   whatever is playing on the device, in any app:
   - **Android**: through notification access in the `android-media-access`
