@@ -534,51 +534,126 @@ class _NowPlayingDetails extends StatelessWidget {
       child: SizedBox(
         width: 460,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            if (np.playing)
-              SizedBox(width: 22, height: 18, child: FxTime(fps: 20, builder: (_, t) => CustomPaint(painter: _EqPainter(t))))
-            else
-              Icon(Icons.pause_rounded, size: 18, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 8),
-            Expanded(child: CardLabel(np.appName)),
-            if (media.playsFiles)
-              RestIconButton(icon: Icons.folder_open_rounded, size: 44, onPressed: media.openFiles, tooltip: 'Open files'),
-          ]),
-          const SizedBox(height: 10),
-          Text(np.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, height: 1.1)),
-          const SizedBox(height: 6),
-          Text(
-            [np.artist, np.album].where((s) => s.isNotEmpty).join(' — '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 20, color: scheme.onSurfaceVariant),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(np.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, height: 1.1)),
+              const SizedBox(height: 8),
+              Text(
+                [np.artist, np.album].where((s) => s.isNotEmpty).join(' — '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 22, color: scheme.onSurfaceVariant),
+              ),
+            ]),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 24),
           _SeekBar(media: media, np: np),
-          const SizedBox(height: 12),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            RestIconButton(icon: Icons.skip_previous_rounded, size: 64, onPressed: media.previous, tooltip: 'Previous'),
-            const SizedBox(width: 26),
-            RestIconButton(
-              icon: np.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              size: 88,
-              emphasized: true,
-              onPressed: media.toggle,
-              tooltip: np.playing ? 'Pause' : 'Play',
+          const SizedBox(height: 22),
+          SizedBox(
+            height: 84,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                flex: 2,
+                child: _PillButton(icon: Icons.skip_previous_rounded, onPressed: media.previous, tooltip: 'Previous'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 3,
+                child: _PillButton(
+                  icon: np.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  emphasized: true,
+                  // Squares up while playing, rounds out while paused.
+                  radius: np.playing ? 28 : 42,
+                  onPressed: media.toggle,
+                  tooltip: np.playing ? 'Pause' : 'Play',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: _PillButton(icon: Icons.skip_next_rounded, onPressed: media.next, tooltip: 'Next'),
+              ),
+            ]),
+          ),
+          if (media.playsFiles) ...[
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 72,
+              height: 56,
+              child: _PillButton(icon: Icons.folder_open_rounded, radius: 28, onPressed: media.openFiles, tooltip: 'Open files'),
             ),
-            const SizedBox(width: 26),
-            RestIconButton(icon: Icons.skip_next_rounded, size: 64, onPressed: media.next, tooltip: 'Next'),
-          ]),
+          ],
         ]),
       ),
     );
   }
 }
 
-/// Progress that follows playback and can be dragged to seek.
+/// A big rounded transport button, filling the space it's given.
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.icon,
+    required this.onPressed,
+    required this.tooltip,
+    this.emphasized = false,
+    this.radius = 30,
+  });
+
+  final IconData icon;
+  final VoidCallback onPressed;
+  final String tooltip;
+  final bool emphasized;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final glass = RestTheme.of(context).glass;
+    final fg = glass ? Colors.white : (emphasized ? scheme.onPrimary : scheme.onSecondaryContainer);
+    return Tooltip(
+      message: tooltip,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: radius),
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutBack,
+        builder: (context, r, _) {
+          final ink = Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(r),
+              onTap: onPressed,
+              child: Center(child: Icon(icon, size: emphasized ? 44 : 36, color: fg)),
+            ),
+          );
+          if (glass) {
+            return Glass(radius: r, blur: 14, tint: emphasized ? Colors.white.withValues(alpha: 0.6) : null, child: ink);
+          }
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: emphasized ? scheme.primary : scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(r),
+            ),
+            child: ink,
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// `m:ss`, or `h:mm:ss` past an hour, like a music player's clock.
+String _trackTime(Duration d) {
+  final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+  if (d.inHours == 0) return '${d.inMinutes}:$s';
+  return '${d.inHours}:${(d.inMinutes % 60).toString().padLeft(2, '0')}:$s';
+}
+
+/// Progress that follows playback and can be dragged to seek, with the
+/// elapsed and total time either side of a pill naming the source app.
 class _SeekBar extends StatefulWidget {
   const _SeekBar({required this.media, required this.np});
 
@@ -596,9 +671,30 @@ class _SeekBarState extends State<_SeekBar> {
   Widget build(BuildContext context) {
     final np = widget.np;
     final total = np.durationMs;
-    if (total <= 0) return const SizedBox(height: 8);
     final scheme = Theme.of(context).colorScheme;
-    final label = TextStyle(fontSize: 14, color: scheme.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+    final glass = RestTheme.of(context).glass;
+    final label = TextStyle(fontSize: 17, color: scheme.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+    final source = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: glass ? Colors.white.withValues(alpha: 0.12) : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(100),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (np.playing)
+          SizedBox(width: 18, height: 14, child: FxTime(fps: 20, builder: (_, t) => CustomPaint(painter: _EqPainter(t))))
+        else
+          Icon(Icons.pause_rounded, size: 16, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(np.appName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 16, color: scheme.onSurface, fontWeight: FontWeight.w500)),
+        ),
+      ]),
+    );
+    if (total <= 0) return Center(child: source);
     return LiveBuilder(
       listenable: widget.media,
       active: () => widget.np.playing && _dragMs == null,
@@ -606,7 +702,12 @@ class _SeekBarState extends State<_SeekBar> {
         final pos = _dragMs ?? np.positionAt(DateTime.now()).inMilliseconds.toDouble();
         return Column(children: [
           SliderTheme(
-            data: SliderTheme.of(context).copyWith(trackHeight: 6, overlayShape: SliderComponentShape.noOverlay),
+            data: SliderTheme.of(context).copyWith(
+              year2023: false,
+              trackHeight: 8,
+              thumbSize: const WidgetStatePropertyAll(Size(6, 40)),
+              overlayShape: SliderComponentShape.noOverlay,
+            ),
             child: Slider(
               value: pos.clamp(0, total.toDouble()),
               max: total.toDouble(),
@@ -619,10 +720,13 @@ class _SeekBarState extends State<_SeekBar> {
                   : null,
             ),
           ),
-          const SizedBox(height: 6),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(formatDuration(Duration(milliseconds: pos.round())), style: label),
-            Text('-${formatDuration(Duration(milliseconds: (total - pos).round().clamp(0, total)))}', style: label),
+          const SizedBox(height: 14),
+          Row(children: [
+            Text(_trackTime(Duration(milliseconds: pos.round())), style: label),
+            const SizedBox(width: 12),
+            Expanded(child: Center(child: source)),
+            const SizedBox(width: 12),
+            Text(_trackTime(Duration(milliseconds: total)), style: label),
           ]),
         ]);
       },
@@ -647,24 +751,28 @@ class _BigArt extends StatelessWidget {
         scale: playing ? 1 : 0.9,
         duration: const Duration(milliseconds: 500),
         curve: Curves.easeOutBack,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 40, offset: const Offset(0, 16))],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: art == null
-                ? ColoredBox(
-                    color: scheme.surfaceContainerHigh,
-                    child: FittedBox(child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Icon(Icons.album_rounded, color: scheme.onSurfaceVariant),
-                    )),
-                  )
-                : Image.memory(art!, fit: BoxFit.cover, gaplessPlayback: true),
-          ),
-        ),
+        child: LayoutBuilder(builder: (context, box) {
+          // Generous corners that keep their proportion at any size.
+          final radius = BorderRadius.circular(box.maxWidth * 0.12);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 40, offset: const Offset(0, 16))],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: art == null
+                  ? ColoredBox(
+                      color: scheme.surfaceContainerHigh,
+                      child: FittedBox(child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Icon(Icons.album_rounded, color: scheme.onSurfaceVariant),
+                      )),
+                    )
+                  : Image.memory(art!, fit: BoxFit.cover, gaplessPlayback: true),
+            ),
+          );
+        }),
       ),
     );
   }
