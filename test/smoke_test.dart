@@ -211,6 +211,7 @@ void main() {
       [StandbyPage.clock],
       [StandbyPage.info],
       [StandbyPage.calendar],
+      [StandbyPage.weather],
       [StandbyPage.nowPlaying],
       [StandbyPage.links],
       [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatch],
