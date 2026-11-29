@@ -33,12 +33,15 @@ Future<(SettingsController, Future<void> Function())> _boot(
   Size size, {
   MediaBackend? media,
   UserPhotos? photos,
+  void Function(WeatherService weather)? setUpWeather,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final settings = await SettingsController.load();
   settings.update((_) => initial);
   final clock = ClockTicker();
   final weather = WeatherService(settings);
+  // Tests have no network: set the weather by hand instead.
+  setUpWeather?.call(weather);
   final battery = BatteryService();
   final mediaService = MediaService(backend: media ?? _FakeMedia());
   final chime = Chime(settings);
@@ -390,6 +393,49 @@ void main() {
     final now = DateTime.now();
     expect(find.text('Week ${isoWeek(now)}'), findsOneWidget);
     expect(find.text('${now.day}'), findsWidgets);
+    await teardown();
+  });
+
+  for (final entry in sizes.entries) {
+    testWidgets('weather page shows now and the coming hours (${entry.key})', (tester) async {
+      final now = DateTime(2026, 11, 29, 14);
+      final (_, teardown) = await _boot(
+        tester,
+        const Settings(setupDone: true, pages: [StandbyPage.weather]),
+        entry.value,
+        setUpWeather: (w) => w.report = WeatherReport(
+          placeName: 'Bilbao',
+          temperature: 13.4,
+          apparent: 11.2,
+          sky: Sky.rain,
+          isDay: true,
+          high: 15,
+          low: 8,
+          hours: [for (var i = 1; i <= 6; i++) HourForecast(now.add(Duration(hours: i)), 13.0 - i, Sky.cloudy, true)],
+          fetchedAt: now,
+        ),
+      );
+      expect(find.text('BILBAO'), findsOneWidget);
+      expect(find.text('13°'), findsOneWidget);
+      expect(find.text('Rain'), findsOneWidget);
+      expect(find.text('H 15°  L 8°  ·  Feels 11°'), findsOneWidget);
+      expect(find.text('15:00'), findsOneWidget);
+      expect(find.text('20:00'), findsOneWidget);
+      expect(find.text('7°'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await teardown();
+    });
+  }
+
+  testWidgets('weather page offers to retry when the weather is unavailable', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.weather]),
+      sizes['landscape']!,
+      setUpWeather: (w) => w.status = WeatherStatus.error,
+    );
+    expect(find.text('Weather unavailable'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     await teardown();
   });
 

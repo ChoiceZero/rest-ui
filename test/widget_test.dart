@@ -42,7 +42,13 @@ void main() {
       'volume': 0.5,
     });
     expect(s.backgroundFx, BackgroundFx.dotWaves);
-    expect(s.pages, [StandbyPage.calendar, StandbyPage.nowPlaying, StandbyPage.links, StandbyPage.scenery]);
+    expect(s.pages, [
+      StandbyPage.calendar,
+      StandbyPage.weather,
+      StandbyPage.nowPlaying,
+      StandbyPage.links,
+      StandbyPage.scenery,
+    ]);
     expect(s.scenePhoto, isNull);
   });
 
@@ -60,6 +66,15 @@ void main() {
       ],
     });
     expect(bad.links, const [FavoriteLink(name: 'Ok', url: 'https://example.org')]);
+  });
+
+  test('pages added since the settings were saved are switched on, once', () {
+    // Saved before the weather page existed.
+    final old = Settings.fromJson({'pages': ['clock', 'links'], 'links': []});
+    expect(old.pages, [StandbyPage.clock, StandbyPage.weather, StandbyPage.links]);
+    // Switched off since: it stays off.
+    final restored = Settings.fromJson(const Settings(pages: [StandbyPage.clock]).toJson());
+    expect(restored.pages, [StandbyPage.clock]);
   });
 
   test('typed web addresses become absolute http(s) URLs', () {

@@ -16,12 +16,14 @@ import '../ui/theme.dart';
 import 'links_page.dart';
 import 'pages.dart';
 import 'tool_pages.dart';
+import 'weather_page.dart';
 
 extension StandbyPageX on StandbyPage {
   String get label => switch (this) {
         StandbyPage.clock => 'Clock',
         StandbyPage.info => 'Info',
         StandbyPage.calendar => 'Calendar',
+        StandbyPage.weather => 'Weather',
         StandbyPage.nowPlaying => 'Now playing',
         StandbyPage.links => 'Links',
         StandbyPage.timer => 'Timer',
@@ -34,6 +36,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.clock => Icons.schedule_rounded,
         StandbyPage.info => Icons.notes_rounded,
         StandbyPage.calendar => Icons.calendar_month_rounded,
+        StandbyPage.weather => Icons.wb_cloudy_rounded,
         StandbyPage.nowPlaying => Icons.graphic_eq_rounded,
         StandbyPage.links => Icons.link_rounded,
         StandbyPage.timer => Icons.hourglass_bottom_rounded,
@@ -286,6 +289,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
         StandbyPage.clock => ClockPage(settings: s),
         StandbyPage.info => InfoPage(settings: s),
         StandbyPage.calendar => const CalendarPage(),
+        StandbyPage.weather => WeatherPage(settings: s),
         StandbyPage.nowPlaying => const NowPlayingPage(),
         StandbyPage.links => LinksPage(settings: s),
         StandbyPage.timer => const TimerPage(),
