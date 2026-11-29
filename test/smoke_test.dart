@@ -17,6 +17,7 @@ import 'package:rest_ui/services/timers.dart';
 import 'package:rest_ui/services/user_photos.dart';
 import 'package:rest_ui/services/weather.dart';
 import 'package:rest_ui/settings/settings.dart';
+import 'package:rest_ui/standby/links_page.dart';
 import 'package:rest_ui/standby/pages.dart';
 import 'package:rest_ui/standby/standby_screen.dart';
 import 'package:rest_ui/standby/tool_pages.dart';
@@ -432,6 +433,25 @@ void main() {
       await teardown();
     });
   }
+
+  testWidgets('a far page stays in place when the screen rotates', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pageTransition: PageTransition.depth),
+      sizes['portrait']!,
+    );
+    await tester.tap(find.byTooltip('Links'));
+    await _settle(tester);
+    // Fills the pager exactly; the pager itself may be nudged against burn-in.
+    Rect pager() => tester.getRect(find.byType(PageView).first);
+    expect(tester.getRect(find.byType(LinksPage)), pager());
+
+    tester.view.physicalSize = sizes['landscape']! * 3;
+    await tester.pump();
+    expect(pager().size, sizes['landscape']!);
+    expect(tester.getRect(find.byType(LinksPage)), pager());
+    await teardown();
+  });
 
   testWidgets('stopwatch display runs after Start', (tester) async {
     final (_, teardown) = await _boot(

@@ -242,6 +242,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
                     itemBuilder: (context, i) => _PageTransitionFx(
                       controller: _pages,
                       index: i,
+                      count: _slots.length,
                       style: s.pageTransition,
                       child: _buildSlot(_slots[i], s),
                     ),
@@ -330,10 +331,17 @@ extension PageTransitionX on PageTransition {
 /// Applies the chosen transition to one page of the swipeable [PageView],
 /// from its offset `o` (0 = centred, ±1 = one page away).
 class _PageTransitionFx extends StatelessWidget {
-  const _PageTransitionFx({required this.controller, required this.index, required this.style, required this.child});
+  const _PageTransitionFx({
+    required this.controller,
+    required this.index,
+    required this.count,
+    required this.style,
+    required this.child,
+  });
 
   final PageController controller;
   final int index;
+  final int count;
   final PageTransition style;
   final Widget child;
 
@@ -346,8 +354,12 @@ class _PageTransitionFx extends StatelessWidget {
         child: child,
         builder: (context, child) {
           var page = index.toDouble();
-          if (controller.hasClients && controller.position.haveDimensions) {
-            page = controller.page ?? page;
+          final position = controller.hasClients ? controller.position : null;
+          if (position != null && position.haveDimensions && position.viewportDimension > 0) {
+            // Not controller.page: when the screen rotates it clamps to the
+            // scroll extent of the old width, and nothing rebuilds this once
+            // that is updated, so far pages stayed mid-transition.
+            page = (position.pixels / position.viewportDimension).clamp(0.0, count - 1.0);
           }
           final o = (page - index).clamp(-1.0, 1.0);
           final d = o.abs();
