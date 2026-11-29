@@ -5,6 +5,7 @@ import '../app.dart';
 import '../app_scope.dart';
 import '../ui/surfaces.dart';
 import '../widgets/clock_faces.dart';
+import 'about_section.dart';
 import 'controls.dart';
 import 'settings.dart';
 
@@ -143,22 +144,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ]),
                           if (AppScope.of(context).media.supported) const SettingsSection(title: 'Music', children: [MusicAccessTile()]),
-                          SettingsSection(title: 'About', children: [
-                            const ListTile(
-                              leading: Icon(Icons.code_rounded),
-                              title: Text('Source code'),
-                              subtitle: Text(repoUrl),
-                              onTap: openRepo,
-                            ),
-                            ListTile(
-                              leading: const Icon(Icons.restart_alt_rounded),
-                              title: const Text('Run setup again'),
-                              onTap: () {
-                                Navigator.of(context).popUntil((r) => r.isFirst);
-                                controller.update((s) => s.copyWith(setupDone: false));
-                              },
-                            ),
-                          ]),
+                          AboutSection(
+                            onRunSetup: () {
+                              Navigator.of(context).popUntil((r) => r.isFirst);
+                              controller.update((s) => s.copyWith(setupDone: false));
+                            },
+                          ),
                         ]),
                       ),
                     ),

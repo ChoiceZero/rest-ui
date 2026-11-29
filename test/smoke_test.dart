@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:rest_ui/app.dart';
 import 'package:rest_ui/app_scope.dart';
 import 'package:rest_ui/services/audio.dart';
@@ -611,6 +612,29 @@ void main() {
     expect(find.text('Your photo'), findsNothing);
     expect(photos.photos, isEmpty);
     expect(settings.value.scenePhoto, isNull);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets('settings has an About section with the version and the repo link', (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Rest UI',
+      packageName: 'rest_ui',
+      version: '9.8.7',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    final (_, teardown) = await _boot(tester, const Settings(setupDone: true), sizes['portrait']!);
+    await tester.tap(find.byTooltip('Settings'));
+    await _settle(tester);
+    await tester.scrollUntilVisible(find.text('Run setup again'), 400, scrollable: find.byType(Scrollable).first);
+    await _settle(tester);
+    expect(find.text('About'), findsOneWidget);
+    expect(find.text('Rest UI 9.8.7'), findsOneWidget);
+    expect(find.text('Source code'), findsOneWidget);
+    expect(find.text('github.com/ChoiceZero/rest-ui'), findsOneWidget);
+    expect(find.text('Website'), findsOneWidget);
+    expect(find.text('Latest release'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await teardown();
   });
