@@ -13,6 +13,7 @@ import '../settings/settings.dart';
 import '../settings/settings_screen.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
+import '../widgets/vertical_stack.dart';
 import 'links_page.dart';
 import 'pages.dart';
 import 'tool_pages.dart';
@@ -271,9 +272,9 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
 
   Widget _buildSlot(List<StandbyPage> slot, Settings s) {
     if (slot.length == 1) return KeyedSubtree(key: ValueKey(slot.single), child: _buildPage(slot.single, s));
-    return _PageStack(
+    return VerticalStack<StandbyPage>(
       key: const ValueKey('tools'),
-      pages: slot,
+      items: slot,
       index: _stackIndex,
       motion: s.motion,
       railVisible: _chromeVisible,
@@ -285,8 +286,24 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
     );
   }
 
+  /// The clock page: one face at a time, swiped vertically like the tools.
+  Widget _clockFaces(Settings s) {
+    final faces = ClockFace.values;
+    return VerticalStack<ClockFace>(
+      items: faces,
+      index: faces.indexOf(s.clockFace),
+      motion: s.motion,
+      railVisible: _chromeVisible,
+      onChanged: (i) {
+        AppScope.of(context).settings.update((s) => s.copyWith(clockFace: faces[i]));
+        _showChrome();
+      },
+      builder: (face) => ClockPage(settings: s, face: face),
+    );
+  }
+
   Widget _buildPage(StandbyPage page, Settings s) => switch (page) {
-        StandbyPage.clock => ClockPage(settings: s),
+        StandbyPage.clock => _clockFaces(s),
         StandbyPage.info => InfoPage(settings: s),
         StandbyPage.calendar => const CalendarPage(),
         StandbyPage.weather => WeatherPage(settings: s),
@@ -487,139 +504,6 @@ class _Chrome extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Pages that share one slot of the pager, swiped vertically. A rail on the
-/// right shows where you are, with buttons above and below it that cycle up
-/// and down without swiping.
-class _PageStack extends StatefulWidget {
-  const _PageStack({
-    super.key,
-    required this.pages,
-    required this.index,
-    required this.motion,
-    required this.railVisible,
-    required this.onChanged,
-    required this.builder,
-  });
-
-  final List<StandbyPage> pages;
-  final int index;
-  final bool motion;
-  final bool railVisible;
-  final ValueChanged<int> onChanged;
-  final Widget Function(StandbyPage page) builder;
-
-  @override
-  State<_PageStack> createState() => _PageStackState();
-}
-
-class _PageStackState extends State<_PageStack> {
-  late final _controller = PageController(initialPage: widget.index);
-
-  @override
-  void didUpdateWidget(_PageStack old) {
-    super.didUpdateWidget(old);
-    // Follow a page chosen from outside, such as the timer ringing.
-    if (widget.index != old.index && widget.index != _shown) _show(widget.index);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  int get _shown => _controller.hasClients ? (_controller.page ?? widget.index).round() : widget.index;
-
-  void _show(int i) {
-    if (!_controller.hasClients) return;
-    if (widget.motion) {
-      _controller.animateToPage(i, duration: const Duration(milliseconds: 450), curve: Curves.easeInOutCubicEmphasized);
-    } else {
-      _controller.jumpToPage(i);
-    }
-  }
-
-  /// Moves one page up or down, wrapping around at the ends.
-  void _step(int delta) => _show((_shown + delta) % widget.pages.length);
-
-  @override
-  Widget build(BuildContext context) {
-    final current = widget.index.clamp(0, widget.pages.length - 1);
-    return Stack(fit: StackFit.expand, children: [
-      PageView.builder(
-        controller: _controller,
-        scrollDirection: Axis.vertical,
-        itemCount: widget.pages.length,
-        onPageChanged: widget.onChanged,
-        itemBuilder: (context, i) => Padding(
-          // Room for the rail.
-          padding: const EdgeInsets.only(right: 24),
-          child: KeyedSubtree(key: ValueKey(widget.pages[i]), child: widget.builder(widget.pages[i])),
-        ),
-      ),
-      IgnorePointer(
-        ignoring: !widget.railVisible,
-        child: AnimatedOpacity(
-          opacity: widget.railVisible ? 1 : 0,
-          duration: const Duration(milliseconds: 400),
-          child: SafeArea(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  RestIconButton(
-                    icon: Icons.keyboard_arrow_up_rounded,
-                    size: 36,
-                    tooltip: 'Up',
-                    onPressed: () => _step(-1),
-                  ),
-                  const SizedBox(height: 10),
-                  _StackDots(count: widget.pages.length, index: current),
-                  const SizedBox(height: 10),
-                  RestIconButton(
-                    icon: Icons.keyboard_arrow_down_rounded,
-                    size: 36,
-                    tooltip: 'Down',
-                    onPressed: () => _step(1),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ]);
-  }
-}
-
-/// Vertical page indicator: one dot per page, the current one stretched.
-class _StackDots extends StatelessWidget {
-  const _StackDots({required this.count, required this.index});
-
-  final int count;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final glass = RestTheme.of(context).glass;
-    final scheme = Theme.of(context).colorScheme;
-    final on = glass ? Colors.white : scheme.primary;
-    final off = glass ? Colors.white.withValues(alpha: 0.5) : scheme.onSurfaceVariant.withValues(alpha: 0.7);
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < count; i++)
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(vertical: 3),
-          width: 6,
-          height: i == index ? 20 : 6,
-          decoration: BoxDecoration(color: i == index ? on : off, borderRadius: BorderRadius.circular(3)),
-        ),
-    ]);
   }
 }
 

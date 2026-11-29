@@ -28,7 +28,7 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 
 | | Android | Windows & Linux | macOS | Web |
 |---|---|---|---|---|
-| Clock (digital / analog) | ✓ | ✓ | ✓ | ✓ |
+| Clock (six faces) | ✓ | ✓ | ✓ | ✓ |
 | Weather (Open-Meteo, no API key) | ✓ | ✓ | ✓ | ✓ |
 | Control what the device is playing | ✓* | ✓ | — | — |
 | Play and control music files from the device | — | — | ✓ | — |
@@ -57,7 +57,16 @@ scanning first.
 Swipe horizontally between pages, and swipe vertically inside a stack.
 Tap anywhere to show the settings button.
 
-- **Clock**: one full-screen clock.
+- **Clock**: one full-screen clock in six faces. Swipe up and down between
+  them, or use the arrows beside the dots on the right; the last one stays.
+  You can also pick one in Settings → Clock.
+  - **Digital** and **Analog**.
+  - **Bold**: heavy, narrow digits in the accent colour, with the day, the
+    weather and when a running timer will ring beside them.
+  - **Layered**: huge rounded digits that overlap each other.
+  - **Code rain**: falling glyphs with the time outlined in a corner.
+  - **Gauge**: the battery in big thin type over a bar, with the time below.
+    Away from Android it shows how much of the day has gone.
 - **Info**: the simple text-only view with weather, battery and a mini
   player (the web build opens here first, without the player).
 - **Calendar**: today in big type next to the month, with the week number.

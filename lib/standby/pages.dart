@@ -6,41 +6,44 @@ import '../app_scope.dart';
 import '../services/weather.dart';
 import '../settings/settings.dart';
 import '../ui/theme.dart';
+import '../widgets/clock_faces.dart';
 import '../widgets/clocks.dart';
 import '../widgets/common.dart';
 import '../widgets/mini_player.dart';
 
 bool get _isAndroidApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// One huge clock filling the screen.
+/// One huge clock filling the screen, in the given [face].
 class ClockPage extends StatelessWidget {
-  const ClockPage({super.key, required this.settings});
+  const ClockPage({super.key, required this.settings, required this.face});
 
   final Settings settings;
+  final ClockFace face;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: settings.clockFace == ClockFace.digital
-            ? Center(child: DigitalClock(settings: settings))
-            : OrientationBuilder(builder: (context, o) {
-                final date = TickBuilder(
-                  clock: AppScope.of(context).clock,
-                  builder: (context, now) => Text(
-                    formatDate(now),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 24, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                );
-                final clock = Expanded(child: Center(child: AnalogClock(settings: settings)));
-                return o == Orientation.landscape
-                    ? Row(children: [clock, const SizedBox(width: 32), Expanded(child: Center(child: date))])
-                    : Column(children: [clock, const SizedBox(height: 24), date]);
-              }),
-      ),
-    );
+    Widget framed(Widget child) => SafeArea(child: Padding(padding: const EdgeInsets.all(28), child: child));
+    return switch (face) {
+      ClockFace.digital => framed(Center(child: DigitalClock(settings: settings))),
+      ClockFace.analog => framed(OrientationBuilder(builder: (context, o) {
+          final date = TickBuilder(
+            clock: AppScope.of(context).clock,
+            builder: (context, now) => Text(
+              formatDate(now),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 24, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+          );
+          final clock = Expanded(child: Center(child: AnalogClock(settings: settings)));
+          return o == Orientation.landscape
+              ? Row(children: [clock, const SizedBox(width: 32), Expanded(child: Center(child: date))])
+              : Column(children: [clock, const SizedBox(height: 24), date]);
+        })),
+      ClockFace.bold => BoldClock(settings: settings),
+      ClockFace.layered => LayeredClock(settings: settings),
+      ClockFace.codeRain => CodeRainClock(settings: settings),
+      ClockFace.gauge => GaugeClock(settings: settings),
+    };
   }
 }
 
