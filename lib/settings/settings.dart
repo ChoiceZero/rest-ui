@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Visual language for every surface in the app.
 enum UiStyle { material, glass }
 
-enum ClockFace { digital, analog }
+/// Looks of the clock page, in the order they are swiped through.
+enum ClockFace { digital, analog, bold, layered, codeRain, gauge }
 
 enum TempUnit { celsius, fahrenheit }
 

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app.dart';
 import '../app_scope.dart';
 import '../ui/surfaces.dart';
+import '../widgets/clock_faces.dart';
 import 'controls.dart';
 import 'settings.dart';
 
@@ -70,14 +71,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           SettingsSection(title: 'Pages', children: [PagesControls(controller: controller)]),
                           SettingsSection(title: 'Clock', children: [
-                            ControlTile(
-                              icon: Icons.schedule_rounded,
-                              title: 'Clock face',
-                              control: Choice<ClockFace>(
-                                value: s.clockFace,
-                                options: const {ClockFace.digital: 'Digital', ClockFace.analog: 'Analog'},
-                                onChanged: (v) => controller.update((s) => s.copyWith(clockFace: v)),
-                              ),
+                            ListTile(
+                              leading: const Icon(Icons.schedule_rounded),
+                              title: const Text('Clock face'),
+                              subtitle: const Text('Or swipe up and down on the clock page'),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                                for (final face in ClockFace.values)
+                                  ChoiceChip(
+                                    avatar: Icon(face.icon, size: 18),
+                                    label: Text(face.label),
+                                    selected: s.clockFace == face,
+                                    showCheckmark: false,
+                                    onSelected: (_) => controller.update((s) => s.copyWith(clockFace: face)),
+                                  ),
+                              ]),
                             ),
                             SwitchListTile(
                               secondary: const Icon(Icons.access_time_rounded),

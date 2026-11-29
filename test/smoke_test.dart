@@ -289,6 +289,97 @@ void main() {
     await teardown();
   });
 
+  for (final style in UiStyle.values) {
+    for (final entry in sizes.entries) {
+      for (final face in ClockFace.values) {
+        testWidgets('${face.name} clock face renders (${style.name}, ${entry.key})', (tester) async {
+          final (_, teardown) = await _boot(
+            tester,
+            Settings(
+              setupDone: true,
+              uiStyle: style,
+              clockFace: face,
+              use24h: style == UiStyle.material, // both formats fit
+              pages: const [StandbyPage.clock, StandbyPage.timer],
+            ),
+            entry.value,
+            setUpWeather: (w) => w.report = WeatherReport(
+              placeName: 'Bilbao',
+              temperature: 13.4,
+              apparent: 11.2,
+              sky: Sky.partlyCloudy, // the longest label
+              isDay: true,
+              high: 15,
+              low: 8,
+              hours: const [],
+              fetchedAt: DateTime.now(),
+            ),
+          );
+          // The bold face shows when a running timer will ring.
+          AppScope.of(tester.element(find.byType(StandbyScreen))).countdown.start();
+          await _settle(tester);
+          expect(find.byWidgetPredicate((w) => w is ClockPage && w.face == face), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await teardown();
+        });
+      }
+    }
+  }
+
+  testWidgets('clock faces cycle with the buttons and swipes, and the choice is kept', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.clock, StandbyPage.timer]),
+      sizes['landscape']!,
+    );
+    ClockFace shown() => tester.widget<ClockPage>(find.byType(ClockPage)).face;
+    expect(shown(), ClockFace.digital);
+
+    await tester.tap(find.byTooltip('Down'));
+    await _settle(tester);
+    expect(shown(), ClockFace.analog);
+    expect(settings.value.clockFace, ClockFace.analog);
+
+    await tester.tap(find.byTooltip('Up'));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Up')); // wraps to the bottom
+    await _settle(tester);
+    expect(shown(), ClockFace.values.last);
+
+    await tester.fling(find.byType(ClockPage), const Offset(0, 300), 1000);
+    await _settle(tester);
+    expect(shown(), ClockFace.values[ClockFace.values.length - 2]);
+    expect(settings.value.clockFace, ClockFace.values[ClockFace.values.length - 2]);
+
+    // Chosen in Settings, the clock page follows.
+    settings.update((s) => s.copyWith(clockFace: ClockFace.bold));
+    await _settle(tester);
+    expect(shown(), ClockFace.bold);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets('a clock face picked in Settings shows on the clock page', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.clock]),
+      sizes['portrait']!,
+    );
+    await tester.tap(find.byTooltip('Settings'));
+    await _settle(tester);
+    final chip = find.widgetWithText(ChoiceChip, 'Code rain');
+    await tester.ensureVisible(chip);
+    await _settle(tester);
+    await tester.tap(chip);
+    await _settle(tester);
+    expect(settings.value.clockFace, ClockFace.codeRain);
+    await tester.pageBack();
+    await _settle(tester);
+    expect(tester.widget<ClockPage>(find.byType(ClockPage)).face, ClockFace.codeRain);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
   testWidgets('the live pill of a running timer jumps to it inside the stack', (tester) async {
     final (_, teardown) = await _boot(
       tester,
@@ -528,6 +619,11 @@ void main() {
     expect(isoWeek(DateTime(2026, 1, 1)), 1);
     expect(isoWeek(DateTime(2027, 1, 1)), 53);
     expect(isoWeek(DateTime(2026, 11, 26)), 48);
+  });
+
+  test('an unknown saved clock face falls back to digital', () {
+    expect(Settings.fromJson(const {'clockFace': 'sundial'}).clockFace, ClockFace.digital);
+    expect(Settings.fromJson(const Settings(clockFace: ClockFace.codeRain).toJson()).clockFace, ClockFace.codeRain);
   });
 
   test('background effect labels cover every option', () {
