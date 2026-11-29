@@ -15,6 +15,7 @@ extension BackgroundFxX on BackgroundFx {
         BackgroundFx.dotWaves => 'Dot waves',
         BackgroundFx.dotRipples => 'Dot ripples',
         BackgroundFx.dotTerrain => 'Dot terrain',
+        BackgroundFx.matrix => 'Matrix rain',
         BackgroundFx.photo => 'Photo',
       };
 
@@ -23,6 +24,7 @@ extension BackgroundFxX on BackgroundFx {
         BackgroundFx.dotWaves => Icons.blur_linear_rounded,
         BackgroundFx.dotRipples => Icons.blur_circular_rounded,
         BackgroundFx.dotTerrain => Icons.grid_4x4_rounded,
+        BackgroundFx.matrix => Icons.terminal_rounded,
         BackgroundFx.photo => Icons.landscape_rounded,
       };
 }
@@ -98,6 +100,7 @@ class FxLayer extends StatelessWidget {
           painter: switch (fx) {
             BackgroundFx.dotRipples => _DotRipplesPainter(t, colors, dpr),
             BackgroundFx.dotTerrain => _DotTerrainPainter(t, colors, dpr),
+            BackgroundFx.matrix => _MatrixRainPainter(t, dpr),
             _ => _DotWavesPainter(t, colors, dpr),
           },
         ),
@@ -292,4 +295,154 @@ class _DotTerrainPainter extends _DotPainter {
       }
     }
   }
+}
+
+/// Half-width katakana and digits: the glyphs the code rain is made of.
+final _rainGlyphs = [
+  for (var c = 0xFF66; c <= 0xFF9D; c++) String.fromCharCode(c),
+  for (var d = 0; d <= 9; d++) '$d',
+];
+
+/// Every rain glyph pre-drawn once, white with a soft glow, in a grid of
+/// square cells, so a frame of rain is a single `drawRawAtlas` call like
+/// the dot effects, instead of laying out hundreds of glyphs every frame.
+class _GlyphSheet {
+  _GlyphSheet(double fontSize, this.dpr)
+      : cell = (fontSize * dpr * 1.5).ceilToDouble(),
+        image = _draw(fontSize, dpr, (fontSize * dpr * 1.5).ceilToDouble());
+
+  static const perRow = 16;
+
+  final double dpr;
+
+  /// Side of one glyph's square cell, in physical pixels.
+  final double cell;
+  final ui.Image image;
+
+  int get count => _rainGlyphs.length;
+
+  /// Left, top of glyph [g]'s cell in [image].
+  (double, double) origin(int g) => ((g % perRow) * cell, (g ~/ perRow) * cell);
+
+  static ui.Image _draw(double fontSize, double dpr, double cell) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final style = TextStyle(
+      color: Colors.white,
+      fontSize: fontSize * dpr,
+      height: 1,
+      shadows: [Shadow(color: Colors.white.withValues(alpha: 0.6), blurRadius: 3 * dpr)],
+    );
+    for (var g = 0; g < _rainGlyphs.length; g++) {
+      final text = TextPainter(
+        text: TextSpan(text: _rainGlyphs[g], style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final x = (g % perRow + 0.5) * cell, y = (g ~/ perRow + 0.5) * cell;
+      text.paint(canvas, Offset(x - text.width / 2, y - text.height / 2));
+      text.dispose();
+    }
+    final rows = (_rainGlyphs.length / perRow).ceil();
+    return recorder.endRecording().toImageSync((cell * perRow).toInt(), (cell * rows).toInt());
+  }
+
+  static final _cache = <String, _GlyphSheet>{};
+  static var _watchingFonts = false;
+
+  static _GlyphSheet of(double fontSize, double dpr) {
+    if (!_watchingFonts) {
+      _watchingFonts = true;
+      // Katakana usually come from a fallback font, which on the web is
+      // downloaded after the first glyphs are laid out: redraw the sheet
+      // once it arrives instead of keeping empty boxes.
+      PaintingBinding.instance.systemFonts.addListener(_cache.clear);
+    }
+    return _cache.putIfAbsent('$fontSize $dpr', () => _GlyphSheet(fontSize, dpr));
+  }
+}
+
+/// A repeatable pseudo-random number in 0..1 for the given integers. It is
+/// float-based so it gives the same values on the web as on native.
+double _rand(int a, [int b = 0, int c = 0]) {
+  final v = math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
+  return v - v.floorToDouble();
+}
+
+/// Green glyphs falling in columns, each stream led by a bright head and
+/// fading behind it, over a grid of glyphs that slowly mutate in place.
+///
+/// Everything is a pure function of time, like the dot effects: each column
+/// has its own speed, trail length and gap, chosen from its index.
+class _MatrixRainPainter extends CustomPainter {
+  _MatrixRainPainter(this.time, this.dpr) : super(repaint: time);
+
+  final ValueNotifier<double> time;
+  final double dpr;
+
+  static const _fontSize = 15.0, _pitchX = 18.0, _pitchY = 20.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sheet = _GlyphSheet.of(_fontSize, dpr);
+    final t = time.value;
+    final cols = (size.width / _pitchX).ceil();
+    final rows = (size.height / _pitchY).ceil();
+    final scale = 1 / dpr, half = sheet.cell / dpr / 2;
+    var n = 0;
+
+    void glyph(int col, int row, int g, int color) {
+      _ensureCapacity(n + 1);
+      final i = n * 4;
+      _xforms[i] = scale;
+      _xforms[i + 1] = 0;
+      _xforms[i + 2] = (col + 0.5) * _pitchX - half;
+      _xforms[i + 3] = (row + 0.5) * _pitchY - half;
+      final (gx, gy) = sheet.origin(g);
+      _rects[i] = gx;
+      _rects[i + 1] = gy;
+      _rects[i + 2] = gx + sheet.cell;
+      _rects[i + 3] = gy + sheet.cell;
+      _colors[n] = color;
+      n++;
+    }
+
+    for (var c = 0; c < cols; c++) {
+      final speed = 6 + 12 * _rand(c, 1); // rows per second
+      final length = 8 + (18 * _rand(c, 2)).floor();
+      final period = rows + length + (rows * (0.15 + 1.1 * _rand(c, 3))).floor();
+      final head = ((t * speed + period * _rand(c, 4)) % period).floor();
+      for (var k = 0; k < length; k++) {
+        final row = head - k;
+        if (row < 0) break;
+        if (row >= rows) continue;
+        // Glyphs mutate in place every so often; the head flickers fast.
+        final rate = k == 0 ? 10.0 : 0.3 + 1.5 * _rand(c, row, 5);
+        final g = (_rand(c, row, (t * rate).floor()) * sheet.count).floor();
+        if (k == 0) {
+          glyph(c, row, g, 0xF2D8FFE0);
+        } else {
+          final f = k / length;
+          final a = (math.pow(1 - f, 1.4) * 0.9 * 255).round();
+          // From light green just behind the head to deep green at the tail.
+          final r = (0x60 * (1 - f)).round();
+          final gr = (0xFF - 0x70 * f).round();
+          final b = (0x80 - 0x50 * f).round();
+          glyph(c, row, g, a << 24 | r << 16 | gr << 8 | b);
+        }
+      }
+    }
+    if (n == 0) return;
+    canvas.drawRawAtlas(
+      sheet.image,
+      Float32List.sublistView(_xforms, 0, n * 4),
+      Float32List.sublistView(_rects, 0, n * 4),
+      Int32List.sublistView(_colors, 0, n),
+      BlendMode.modulate,
+      null,
+      Paint()..filterQuality = FilterQuality.low,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MatrixRainPainter old) => old.dpr != dpr;
 }

@@ -11,7 +11,7 @@ enum ClockFace { digital, analog }
 enum TempUnit { celsius, fahrenheit }
 
 /// Animated layer drawn behind every page.
-enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, photo }
+enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, matrix, photo }
 
 /// How one standby page hands over to the next while swiping.
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
