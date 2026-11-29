@@ -45,5 +45,10 @@ class AppScope extends InheritedWidget {
 }
 
 const repoUrl = 'https://github.com/ChoiceZero/rest-ui';
+const websiteUrl = 'https://choicezero.github.io/rest-ui/';
+const releasesUrl = '$repoUrl/releases/latest';
+const coffeeUrl = 'https://buymeacoffee.com/choicezero';
 
-Future<void> openRepo() => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication);
+Future<void> openUrl(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+Future<void> openRepo() => openUrl(repoUrl);
