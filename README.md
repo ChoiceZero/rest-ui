@@ -79,7 +79,9 @@ Tap anywhere to show the settings button.
 - **Scenery**: real landscape photos with a slow pan and zoom. Pick one, or
   use **Auto**, which picks day, golden-hour or night photos to match the
   time and changes them every 20 minutes. The 14 photos are CC0; credits are
-  in [`assets/scenery/CREDITS.md`](assets/scenery/CREDITS.md).
+  in [`assets/scenery/CREDITS.md`](assets/scenery/CREDITS.md). **Add from
+  device** uses your own pictures instead: the app keeps a copy (in the
+  browser's storage on the web), and the ✕ on a photo removes it.
 
 You can switch any page on or off in Settings → Pages. Tap the screen to show
 the page bar.

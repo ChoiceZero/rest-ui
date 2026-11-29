@@ -13,6 +13,7 @@ import 'package:rest_ui/services/clock.dart';
 import 'package:rest_ui/services/local_player.dart';
 import 'package:rest_ui/services/media.dart';
 import 'package:rest_ui/services/timers.dart';
+import 'package:rest_ui/services/user_photos.dart';
 import 'package:rest_ui/services/weather.dart';
 import 'package:rest_ui/settings/settings.dart';
 import 'package:rest_ui/standby/pages.dart';
@@ -22,6 +23,7 @@ import 'package:rest_ui/ui/effects.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'media_test.dart' show FakeEngine, twoTracks;
+import 'photos_test.dart' show MemoryPhotoFiles, onePixelPng;
 
 /// Boots the whole app with [initial] settings; returns the controller and
 /// a teardown that disposes every service.
@@ -30,6 +32,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
   Settings initial,
   Size size, {
   MediaBackend? media,
+  UserPhotos? photos,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final settings = await SettingsController.load();
@@ -42,6 +45,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
   final countdown = CountdownService(settings, chime);
   final stopwatch = StopwatchService();
   final pomodoro = PomodoroService(settings, chime);
+  photos ??= await UserPhotos.load(MemoryPhotoFiles());
 
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -56,6 +60,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
     countdown: countdown,
     stopwatch: stopwatch,
     pomodoro: pomodoro,
+    photos: photos,
     child: const RestApp(),
   ));
   await _settle(tester);
@@ -438,6 +443,36 @@ void main() {
     await tester.tap(find.text('Remove'));
     await _settle(tester);
     expect(settings.value.links, isEmpty);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets("scenery page shows, picks and removes the user's own photo", (tester) async {
+    final photos = await UserPhotos.load(MemoryPhotoFiles());
+    final id = await photos.add(onePixelPng);
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.scenery]),
+      sizes['landscape']!,
+      photos: photos,
+    );
+
+    await tester.tap(find.byTooltip('Choose photo'));
+    await _settle(tester);
+    expect(find.text('Add from device'), findsOneWidget);
+    await tester.tap(find.text('Your photo'));
+    await _settle(tester);
+    expect(settings.value.scenePhoto, id);
+    // The user's photo has no CC0 credit line.
+    expect(find.textContaining('(CC0)'), findsNothing);
+
+    await tester.tap(find.byTooltip('Choose photo'));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Remove photo'));
+    await _settle(tester);
+    expect(find.text('Your photo'), findsNothing);
+    expect(photos.photos, isEmpty);
+    expect(settings.value.scenePhoto, isNull);
     expect(tester.takeException(), isNull);
     await teardown();
   });

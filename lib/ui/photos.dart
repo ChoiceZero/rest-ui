@@ -2,22 +2,40 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app_scope.dart';
+import '../services/user_photos.dart';
 import 'effects.dart';
 
 /// Light of day a photo was taken in, used to match it to the clock.
 enum PhotoMood { day, golden, night }
 
-/// A bundled landscape photo (CC0, see assets/scenery/CREDITS.md).
+/// Ids of photos the user added start with this.
+const userPhotoPrefix = 'user-';
+
+/// A landscape photo: bundled (CC0, see assets/scenery/CREDITS.md), or one
+/// the user added from the device.
 @immutable
 class ScenePhoto {
-  const ScenePhoto(this.id, this.title, this.photographer, this.mood);
+  const ScenePhoto(this.id, this.title, String this.photographer, PhotoMood this.mood) : _image = null;
+
+  const ScenePhoto.user(this.id, ImageProvider image)
+      : title = 'Your photo',
+        photographer = null,
+        mood = null,
+        _image = image;
 
   final String id;
   final String title;
-  final String photographer;
-  final PhotoMood mood;
 
-  String get asset => 'assets/scenery/$id.webp';
+  /// `null` for the user's own photos.
+  final String? photographer;
+
+  /// `null` for the user's own photos, which Auto doesn't pick.
+  final PhotoMood? mood;
+
+  final ImageProvider? _image;
+
+  ImageProvider get image => _image ?? AssetImage('assets/scenery/$id.webp');
 }
 
 const scenePhotos = <ScenePhoto>[
@@ -44,10 +62,14 @@ PhotoMood moodAt(DateTime t) {
   return PhotoMood.night;
 }
 
+/// The photo with [id], bundled or one of [userPhotos].
+ScenePhoto? findPhoto(String? id, [List<ScenePhoto> userPhotos = const []]) =>
+    id == null ? null : [...scenePhotos, ...userPhotos].where((p) => p.id == id).firstOrNull;
+
 /// The photo to show: the chosen one, or one that suits the time of day,
 /// rotating every 20 minutes.
-ScenePhoto resolvePhoto(String? id, DateTime now) {
-  final chosen = scenePhotos.where((p) => p.id == id).firstOrNull;
+ScenePhoto resolvePhoto(String? id, DateTime now, [List<ScenePhoto> userPhotos = const []]) {
+  final chosen = findPhoto(id, userPhotos);
   if (chosen != null) return chosen;
   final pool = scenePhotos.where((p) => p.mood == moodAt(now)).toList();
   return pool[(now.millisecondsSinceEpoch ~/ (20 * 60 * 1000)) % pool.length];
@@ -71,6 +93,7 @@ class PhotoScene extends StatefulWidget {
 class _PhotoSceneState extends State<PhotoScene> {
   late ScenePhoto _photo = resolvePhoto(widget.photoId, DateTime.now());
   Timer? _timer;
+  UserPhotos? _userPhotos;
 
   /// One way across the photo, in seconds.
   static const _driftSeconds = 70.0;
@@ -82,26 +105,38 @@ class _PhotoSceneState extends State<PhotoScene> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final photos = AppScope.maybeOf(context)?.photos;
+    if (photos == _userPhotos) return;
+    _userPhotos?.removeListener(_refresh);
+    _userPhotos = photos?..addListener(_refresh);
+    _refresh();
+  }
+
+  @override
   void didUpdateWidget(PhotoScene old) {
     super.didUpdateWidget(old);
     if (old.photoId != widget.photoId) _refresh();
   }
 
   void _refresh() {
-    final next = resolvePhoto(widget.photoId, DateTime.now());
+    final next = resolvePhoto(widget.photoId, DateTime.now(), _userPhotos?.photos ?? const []);
     if (next.id != _photo.id) setState(() => _photo = next);
   }
 
   @override
   void dispose() {
+    _userPhotos?.removeListener(_refresh);
     _timer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final image = Image.asset(
-      _photo.asset,
+    final image = Image(
+      // Photos from a phone camera can be huge; cap what gets decoded.
+      image: ResizeImage(_photo.image, width: 2560, height: 2560, policy: ResizeImagePolicy.fit),
       key: ValueKey(_photo.id),
       fit: BoxFit.cover,
       width: double.infinity,
@@ -156,12 +191,14 @@ class PhotoCredit extends StatelessWidget {
   final ScenePhoto photo;
 
   @override
-  Widget build(BuildContext context) => Text(
-        '${photo.title} · Photo: ${photo.photographer} (CC0)',
-        style: const TextStyle(
-          fontSize: 11,
-          color: Colors.white70,
-          shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
-        ),
-      );
+  Widget build(BuildContext context) => photo.photographer == null
+      ? const SizedBox.shrink()
+      : Text(
+          '${photo.title} · Photo: ${photo.photographer} (CC0)',
+          style: const TextStyle(
+            fontSize: 11,
+            color: Colors.white70,
+            shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
+          ),
+        );
 }

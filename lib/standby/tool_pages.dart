@@ -813,7 +813,7 @@ class SceneryPage extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: Alignment.bottomRight,
-                    child: PhotoCredit(photo: resolvePhoto(settings.scenePhoto, now)),
+                    child: PhotoCredit(photo: resolvePhoto(settings.scenePhoto, now, scope.photos.photos)),
                   ),
                 ),
               ]),
@@ -825,8 +825,10 @@ class SceneryPage extends StatelessWidget {
   }
 }
 
-/// Grid of the bundled photos plus "Auto (time of day)".
+/// Grid of "Auto (time of day)", the bundled photos and the user's own,
+/// with a tile to add more from the device.
 Future<void> showPhotoPicker(BuildContext context, SettingsController controller) {
+  final photos = AppScope.of(context).photos;
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -834,7 +836,7 @@ Future<void> showPhotoPicker(BuildContext context, SettingsController controller
     showDragHandle: true,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
     builder: (context) => ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, photos]),
       builder: (context, _) {
         final selected = controller.value.scenePhoto;
         final scheme = Theme.of(context).colorScheme;
@@ -843,27 +845,68 @@ Future<void> showPhotoPicker(BuildContext context, SettingsController controller
           Navigator.pop(context);
         }
 
-        Widget tile({required bool active, required VoidCallback onTap, required Widget child, required String label}) {
+        Future<void> add() async {
+          final messenger = ScaffoldMessenger.maybeOf(context);
+          try {
+            final id = await photos.pick();
+            if (id != null && context.mounted) pick(id);
+          } catch (_) {
+            messenger?.showSnackBar(const SnackBar(content: Text("Couldn't add that photo")));
+          }
+        }
+
+        Future<void> remove(String id) async {
+          if (selected == id) controller.update((s) => s.copyWith(scenePhoto: () => null));
+          await photos.remove(id);
+        }
+
+        Widget tile({
+          required bool active,
+          required VoidCallback onTap,
+          required Widget child,
+          required String label,
+          Widget? action,
+        }) {
           return InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(16),
-            child: Column(children: [
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: active ? scheme.primary : Colors.transparent, width: 3),
+            child: Column(
+              children: [
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: active ? scheme.primary : Colors.transparent, width: 3),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          child,
+                          if (action != null) Positioned(top: 4, right: 4, child: action),
+                        ],
+                      ),
+                    ),
                   ),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-            ]),
+                const SizedBox(height: 4),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+              ],
+            ),
           );
         }
+
+        Widget thumbnail(ScenePhoto p) => Image(
+          image: ResizeImage(p.image, width: 400),
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => ColoredBox(
+            color: scheme.surfaceContainerHighest,
+            child: Icon(Icons.broken_image_rounded, color: scheme.onSurfaceVariant),
+          ),
+        );
 
         return SizedBox(
           height: MediaQuery.sizeOf(context).height * 0.75,
@@ -883,13 +926,30 @@ Future<void> showPhotoPicker(BuildContext context, SettingsController controller
                   child: Icon(Icons.schedule_rounded, size: 40, color: scheme.onSecondaryContainer),
                 ),
               ),
-              for (final p in scenePhotos)
+              tile(
+                active: false,
+                onTap: add,
+                label: 'Add from device',
+                child: ColoredBox(
+                  color: scheme.primaryContainer,
+                  child: Icon(Icons.add_photo_alternate_rounded, size: 40, color: scheme.onPrimaryContainer),
+                ),
+              ),
+              for (final p in photos.photos)
                 tile(
                   active: selected == p.id,
                   onTap: () => pick(p.id),
                   label: p.title,
-                  child: Image.asset(p.asset, fit: BoxFit.cover, cacheWidth: 400),
+                  child: thumbnail(p),
+                  action: IconButton.filledTonal(
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Remove photo',
+                    onPressed: () => remove(p.id),
+                  ),
                 ),
+              for (final p in scenePhotos)
+                tile(active: selected == p.id, onTap: () => pick(p.id), label: p.title, child: thumbnail(p)),
             ],
           ),
         );

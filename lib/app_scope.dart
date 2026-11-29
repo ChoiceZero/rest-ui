@@ -5,6 +5,7 @@ import 'services/battery.dart';
 import 'services/clock.dart';
 import 'services/media.dart';
 import 'services/timers.dart';
+import 'services/user_photos.dart';
 import 'services/weather.dart';
 import 'settings/settings.dart';
 
@@ -20,6 +21,7 @@ class AppScope extends InheritedWidget {
     required this.countdown,
     required this.stopwatch,
     required this.pomodoro,
+    required this.photos,
     required super.child,
   });
 
@@ -31,9 +33,12 @@ class AppScope extends InheritedWidget {
   final CountdownService countdown;
   final StopwatchService stopwatch;
   final PomodoroService pomodoro;
+  final UserPhotos photos;
 
   static AppScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!;
+
+  static AppScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>();
 
   @override
   bool updateShouldNotify(AppScope oldWidget) => false;

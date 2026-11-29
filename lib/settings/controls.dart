@@ -583,9 +583,8 @@ class BackgroundControls extends StatelessWidget {
           leading: const Icon(Icons.photo_library_rounded),
           title: const Text('Landscape photo'),
           subtitle: Text(
-            s.scenePhoto == null
-                ? 'Auto — changes with the time of day'
-                : scenePhotos.where((p) => p.id == s.scenePhoto).firstOrNull?.title ?? 'Auto',
+            findPhoto(s.scenePhoto, AppScope.of(context).photos.photos)?.title ??
+                'Auto — changes with the time of day',
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => showPhotoPicker(context, controller),
