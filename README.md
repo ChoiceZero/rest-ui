@@ -71,10 +71,11 @@ Tap anywhere to show the settings button.
   - Not on the web.
 - **Links**: tiles for your favorite websites. Tap one to open it, tap
   **Add link** to add one, and long-press a tile to rename or remove it.
-- **Timer**, **Stopwatch** (with laps) and **Pomodoro** (configurable
-  focus/break lengths). They keep running while you're on other pages: a pill
-  at the top shows what's active, and the timer page comes forward when it
-  rings.
+- **Timers**: **Pomodoro** (configurable focus/break lengths), **Timer** and
+  **Stopwatch** (with laps) share one page of the bar. Swipe up and down
+  between them, or use the arrows above and below the dots on the right.
+  They keep running while you're on other pages: a pill at the top shows
+  what's active, and the timer comes forward when it rings.
 - **Scenery**: real landscape photos with a slow pan and zoom. Pick one, or
   use **Auto**, which picks day, golden-hour or night photos to match the
   time and changes them every 20 minutes. The 14 photos are CC0; credits are

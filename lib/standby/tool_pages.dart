@@ -100,11 +100,17 @@ class _HeroLayout extends StatelessWidget {
               Expanded(flex: 4, child: Center(child: side)),
             ]);
           }
-          return Column(children: [
-            Expanded(flex: 5, child: Center(child: hero)),
-            const SizedBox(height: 16),
-            Expanded(flex: 4, child: Center(child: side)),
-          ]);
+          // The side gets 4/9 of the height, or more when its content needs it.
+          return LayoutBuilder(
+            builder: (context, box) => Column(children: [
+              Expanded(child: Center(child: hero)),
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: (box.maxHeight - 16) * 4 / 9),
+                child: Center(child: side),
+              ),
+            ]),
+          );
         }),
       ),
     );
