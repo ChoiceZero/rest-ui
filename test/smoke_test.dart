@@ -451,13 +451,22 @@ void main() {
   });
 
   testWidgets('now playing shows the device session', (tester) async {
+    final fake = _FakeMedia();
     final (_, teardown) = await _boot(
       tester,
       const Settings(setupDone: true, pages: [StandbyPage.nowPlaying]),
       sizes['landscape']!,
+      media: fake,
     );
     expect(find.text('Night Drive'), findsOneWidget);
-    expect(find.byTooltip('Pause'), findsOneWidget);
+    // The source app sits in a pill between the elapsed and total time.
+    expect(find.text('Music'), findsOneWidget);
+    expect(find.text('3:20'), findsOneWidget);
+    await tester.tap(find.byTooltip('Previous'));
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pump();
+    expect(fake.commands, ['previous', 'toggle', 'next']);
     await teardown();
   });
 
