@@ -539,6 +539,7 @@ void main() {
       );
       expect(find.text('BILBAO'), findsOneWidget);
       expect(find.text('13°'), findsOneWidget);
+      expect(find.text('C'), findsOneWidget);
       expect(find.text('Rain'), findsOneWidget);
       expect(find.text('H 15°  L 8°  ·  Feels 11°'), findsOneWidget);
       expect(find.text('15:00'), findsOneWidget);
@@ -548,6 +549,41 @@ void main() {
       await teardown();
     });
   }
+
+  testWidgets('weather follows the chosen unit at once, labelled C or F', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.weather]),
+      sizes['landscape']!,
+      setUpWeather: (w) => w.report = WeatherReport(
+        placeName: 'Vitoria-Gasteiz',
+        temperature: 8.5,
+        apparent: 5.3,
+        sky: Sky.clear,
+        isDay: true,
+        high: 12,
+        low: 2.2,
+        hours: [HourForecast(DateTime(2026, 12, 2, 13), 10.2, Sky.clear, true)],
+        fetchedAt: DateTime.now(),
+      ),
+    );
+    expect(find.text('9°'), findsOneWidget);
+    expect(find.text('C'), findsOneWidget);
+    expect(find.text('H 12°  L 2°  ·  Feels 5°'), findsOneWidget);
+
+    settings.update((s) => s.copyWith(tempUnit: TempUnit.fahrenheit));
+    await _settle(tester);
+    expect(find.text('47°'), findsOneWidget);
+    expect(find.text('F'), findsOneWidget);
+    expect(find.text('H 54°  L 36°  ·  Feels 42°'), findsOneWidget);
+    expect(find.text('50°'), findsOneWidget); // the coming hour
+
+    settings.update((s) => s.copyWith(tempUnit: TempUnit.celsius));
+    await _settle(tester);
+    expect(find.text('9°'), findsOneWidget);
+    expect(find.text('C'), findsOneWidget);
+    await teardown();
+  });
 
   testWidgets('weather page offers to retry when the weather is unavailable', (tester) async {
     final (_, teardown) = await _boot(

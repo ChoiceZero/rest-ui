@@ -27,6 +27,14 @@ void main() {
     expect(s.dim, 0.2);
   });
 
+  test('Celsius readings convert to the chosen unit', () {
+    expect(TempUnit.celsius.of(8.5), 8.5);
+    expect(TempUnit.fahrenheit.of(8.5), closeTo(47.3, 0.01));
+    expect(TempUnit.fahrenheit.of(-40), -40);
+    expect(TempUnit.celsius.letter, 'C');
+    expect(TempUnit.fahrenheit.letter, 'F');
+  });
+
   test('WMO weather codes map to sky groups', () {
     expect(skyFromCode(0), Sky.clear);
     expect(skyFromCode(63), Sky.rain);
