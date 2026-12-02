@@ -234,9 +234,11 @@ class InfoPage extends StatelessWidget {
         builder: (context, _) {
           final r = scope.weather.report;
           if (r == null) return const SizedBox.shrink();
+          final unit = scope.settings.value.tempUnit;
+          String deg(double c) => '${unit.of(c).round()}°';
           return _InfoLine(
             icon: r.sky.icon(day: r.isDay),
-            text: '${r.temperature.round()}° ${r.sky.label} · H ${r.high.round()}° L ${r.low.round()}° · ${r.placeName}',
+            text: '${deg(r.temperature)}${unit.letter} ${r.sky.label} · H ${deg(r.high)} L ${deg(r.low)} · ${r.placeName}',
             style: dimText,
           );
         },

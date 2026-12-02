@@ -46,6 +46,13 @@ extension SkyX on Sky {
       };
 }
 
+extension TempUnitX on TempUnit {
+  /// Converts a reading in Celsius, the unit the weather is fetched in.
+  double of(double celsius) => this == TempUnit.celsius ? celsius : celsius * 9 / 5 + 32;
+
+  String get letter => this == TempUnit.celsius ? 'C' : 'F';
+}
+
 class HourForecast {
   const HourForecast(this.time, this.temperature, this.sky, this.isDay);
   final DateTime time;
@@ -54,6 +61,7 @@ class HourForecast {
   final bool isDay;
 }
 
+/// Temperatures are in Celsius; show them with [TempUnitX.of].
 class WeatherReport {
   const WeatherReport({
     required this.placeName,
@@ -85,6 +93,7 @@ class WeatherService extends ChangeNotifier {
   WeatherService(this._settings) {
     _settings.addListener(_onSettings);
     _lastKey = _settingsKey(_settings.value);
+    _lastUnit = _settings.value.tempUnit;
     refresh();
     _timer = Timer.periodic(const Duration(minutes: 15), (_) => refresh());
   }
@@ -92,15 +101,23 @@ class WeatherService extends ChangeNotifier {
   final SettingsController _settings;
   Timer? _timer;
   String _lastKey = '';
+  late TempUnit _lastUnit;
 
   WeatherStatus status = WeatherStatus.idle;
   WeatherReport? report;
   String? error;
 
   String _settingsKey(Settings s) =>
-      '${s.tempUnit.name}|${s.place?.latitude}|${s.place?.longitude}|${s.setupDone}';
+      '${s.place?.latitude}|${s.place?.longitude}|${s.setupDone}';
 
   void _onSettings() {
+    // The unit is only applied when drawing, so a change needs no new fetch,
+    // and a reading can never show in a unit other than the one chosen.
+    final unit = _settings.value.tempUnit;
+    if (unit != _lastUnit) {
+      _lastUnit = unit;
+      notifyListeners();
+    }
     final key = _settingsKey(_settings.value);
     if (key == _lastKey) return;
     _lastKey = key;
@@ -120,7 +137,7 @@ class WeatherService extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      report = await _fetch(place, settings.tempUnit);
+      report = await _fetch(place);
       status = WeatherStatus.ready;
       error = null;
     } catch (e) {
@@ -181,14 +198,14 @@ class WeatherService extends ChangeNotifier {
     return null;
   }
 
-  Future<WeatherReport> _fetch(Place place, TempUnit unit) async {
+  Future<WeatherReport> _fetch(Place place) async {
     final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
       'latitude': place.latitude.toStringAsFixed(4),
       'longitude': place.longitude.toStringAsFixed(4),
       'current': 'temperature_2m,apparent_temperature,weather_code,is_day',
       'hourly': 'temperature_2m,weather_code,is_day',
       'daily': 'temperature_2m_max,temperature_2m_min',
-      'temperature_unit': unit == TempUnit.celsius ? 'celsius' : 'fahrenheit',
+      'temperature_unit': 'celsius',
       'timezone': 'auto',
       'forecast_days': '2',
     });

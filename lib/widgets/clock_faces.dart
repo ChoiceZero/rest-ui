@@ -131,6 +131,7 @@ class _BoldSide extends StatelessWidget {
           builder: (context, _) {
             final r = scope.weather.report;
             if (r == null) return const SizedBox.shrink();
+            final unit = scope.settings.value.tempUnit;
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               decoration: BoxDecoration(
@@ -143,7 +144,7 @@ class _BoldSide extends StatelessWidget {
                   Icon(r.sky.icon(day: r.isDay), size: 28, color: accent),
                   const SizedBox(width: 10),
                   Text(
-                    '${r.temperature.round()}°',
+                    '${unit.of(r.temperature).round()}°${unit.letter}',
                     style: TextStyle(fontSize: 26, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
                   ),
                 ],

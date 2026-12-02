@@ -9,7 +9,9 @@ import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import '../widgets/common.dart';
 
-String _deg(double v) => '${v.round()}°';
+extension on TempUnit {
+  String deg(double celsius) => '${of(celsius).round()}°';
+}
 
 /// The weather on its own page: now in big type next to the coming hours.
 class WeatherPage extends StatelessWidget {
@@ -29,8 +31,9 @@ class WeatherPage extends StatelessWidget {
             final report = weather.report;
             if (report == null) return Center(child: _Placeholder(status: weather.status));
             return OrientationBuilder(builder: (context, o) {
-              final now = _Now(report: report);
-              final hours = _Hours(hours: report.hours, use24h: settings.use24h);
+              final unit = settings.tempUnit;
+              final now = _Now(report: report, unit: unit);
+              final hours = _Hours(hours: report.hours, unit: unit, use24h: settings.use24h);
               return o == Orientation.landscape
                   ? Scaled(
                       size: const Size(960, 440),
@@ -60,9 +63,10 @@ Color _accent(BuildContext context) =>
     RestTheme.of(context).glass ? Colors.white : Theme.of(context).colorScheme.primary;
 
 class _Now extends StatelessWidget {
-  const _Now({required this.report});
+  const _Now({required this.report, required this.unit});
 
   final WeatherReport report;
+  final TempUnit unit;
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +84,13 @@ class _Now extends StatelessWidget {
           ),
           Row(mainAxisSize: MainAxisSize.min, children: [
             Text(
-              _deg(report.temperature),
+              unit.deg(report.temperature),
               style: RestTheme.of(context).clockFont.copyWith(fontSize: 170, height: 1.1, color: scheme.onSurface),
+            ),
+            // °C or °F, so a reading is never mistaken for the other unit.
+            Text(
+              unit.letter,
+              style: RestTheme.of(context).clockFont.copyWith(fontSize: 64, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(width: 20),
             Icon(report.sky.icon(day: report.isDay), size: 110, color: _accent(context)),
@@ -89,7 +98,7 @@ class _Now extends StatelessWidget {
           Text(report.sky.label, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(
-            'H ${_deg(report.high)}  L ${_deg(report.low)}  ·  Feels ${_deg(report.apparent)}',
+            'H ${unit.deg(report.high)}  L ${unit.deg(report.low)}  ·  Feels ${unit.deg(report.apparent)}',
             style: TextStyle(fontSize: 20, color: scheme.onSurfaceVariant),
           ),
         ],
@@ -100,9 +109,10 @@ class _Now extends StatelessWidget {
 
 /// One row per coming hour: time, sky and temperature.
 class _Hours extends StatelessWidget {
-  const _Hours({required this.hours, required this.use24h});
+  const _Hours({required this.hours, required this.unit, required this.use24h});
 
   final List<HourForecast> hours;
+  final TempUnit unit;
   final bool use24h;
 
   @override
@@ -138,7 +148,7 @@ class _Hours extends StatelessWidget {
                 ),
               ),
               Text(
-                _deg(h.temperature),
+                unit.deg(h.temperature),
                 style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
