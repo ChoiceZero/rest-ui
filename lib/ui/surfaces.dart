@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
@@ -50,6 +51,11 @@ class RestPanel extends StatelessWidget {
 ///
 /// Blurs and saturates what is behind it, then paints a soft body gradient,
 /// a specular highlight and a light-catching rim.
+///
+/// Each backdrop blur reads back and filters what is behind it, again on
+/// every frame anything on screen moves. Glass inside other glass (the mini
+/// player's buttons) only has the outer surface's frost behind it, so it
+/// skips its own blur and just paints.
 class Glass extends StatelessWidget {
   const Glass({
     super.key,
@@ -71,16 +77,19 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderRadius = shape == BoxShape.circle ? null : BorderRadius.circular(radius);
-    final clipped = BackdropFilter(
-      filter: ui.ImageFilter.compose(
-        outer: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.mirror),
-        inner: _saturate,
-      ),
-      child: CustomPaint(
-        painter: _GlassPainter(radius: radius, tint: tint, circle: shape == BoxShape.circle),
-        child: child,
-      ),
+    Widget clipped = CustomPaint(
+      painter: _GlassPainter(radius: radius, tint: tint, circle: shape == BoxShape.circle),
+      child: _InsideGlass(inside: true, child: child),
     );
+    if (!_InsideGlass.of(context)) {
+      clipped = BackdropFilter(
+        filter: ui.ImageFilter.compose(
+          outer: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.mirror),
+          inner: _saturate,
+        ),
+        child: clipped,
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: shape,
@@ -94,6 +103,19 @@ class Glass extends StatelessWidget {
           : ClipRRect(borderRadius: borderRadius!, child: clipped),
     );
   }
+}
+
+/// Whether a subtree sits on [Glass], or on a fresh [RestBackground] again
+/// (the style previews in settings).
+class _InsideGlass extends InheritedWidget {
+  const _InsideGlass({required this.inside, required super.child});
+
+  final bool inside;
+
+  static bool of(BuildContext context) => context.getInheritedWidgetOfExactType<_InsideGlass>()?.inside ?? false;
+
+  @override
+  bool updateShouldNotify(_InsideGlass oldWidget) => false;
 }
 
 List<double> _saturationMatrix(double s) {
@@ -304,7 +326,7 @@ class RestBackground extends StatelessWidget {
           ]);
         },
       ),
-      child,
+      _InsideGlass(inside: false, child: child),
     ]);
   }
 }
@@ -316,14 +338,17 @@ class _DriftingBlobs extends StatefulWidget {
   State<_DriftingBlobs> createState() => _DriftingBlobsState();
 }
 
-class _DriftingBlobsState extends State<_DriftingBlobs> {
+class _DriftingBlobsState extends State<_DriftingBlobs> with SingleTickerProviderStateMixin {
   // Moves rarely and slowly: keeps the GPU idle between moves and never lets
   // the same colour sit on the same pixels for long.
   static const _moveEvery = Duration(minutes: 2);
   static const _moveFor = Duration(seconds: 24);
 
   final _random = math.Random();
-  late List<Alignment> _spots = _pick();
+  late final _move = AnimationController(vsync: this, duration: _moveFor);
+  late List<Alignment> _from = _pick();
+  late List<Alignment> _to = _from;
+  final _cache = _BlobCache();
   Timer? _timer;
 
   List<Alignment> _pick() => List.generate(
@@ -334,42 +359,119 @@ class _DriftingBlobsState extends State<_DriftingBlobs> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(_moveEvery, (_) => setState(() => _spots = _pick()));
+    _timer = Timer.periodic(_moveEvery, (_) {
+      setState(() {
+        _from = _spots(_move.value);
+        _to = _pick();
+      });
+      _move.forward(from: 0);
+    });
+  }
+
+  List<Alignment> _spots(double t) {
+    final eased = Curves.easeInOutSine.transform(t);
+    return [for (var i = 0; i < _to.length; i++) Alignment.lerp(_from[i], _to[i], eased)!];
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _move.dispose();
+    _cache.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final colors = [scheme.primary, scheme.tertiary, scheme.secondary, scheme.primaryContainer];
-    return ColoredBox(
-      color: Colors.black,
-      child: Stack(fit: StackFit.expand, children: [
-        for (var i = 0; i < _spots.length; i++)
-          AnimatedAlign(
-            alignment: _spots[i],
-            duration: _moveFor,
-            curve: Curves.easeInOutSine,
-            child: FractionallySizedBox(
-              widthFactor: 0.9,
-              heightFactor: 0.9,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [
-                    colors[i].withValues(alpha: 0.45),
-                    colors[i].withValues(alpha: 0),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-      ]),
+    return CustomPaint(
+      painter: _BlobsPainter(
+        spots: () => _spots(_move.value),
+        colors: [scheme.primary, scheme.tertiary, scheme.secondary, scheme.primaryContainer],
+        // Half the screen's pixels: the gradients are soft enough that the
+        // 2× stretch does not show, and it is a quarter of the memory.
+        resolution: MediaQuery.devicePixelRatioOf(context) / 2,
+        cache: _cache,
+        repaint: _move,
+      ),
+      child: const SizedBox.expand(),
     );
   }
+}
+
+/// The blobs as a bitmap, kept until they move or the screen changes.
+class _BlobCache {
+  ui.Image? image;
+  Object? key;
+
+  void dispose() {
+    image?.dispose();
+    image = null;
+  }
+}
+
+/// Soft colour fields for the glass to refract.
+///
+/// Four overlapping screen-sized radial gradients cost a lot of fill on a
+/// weak GPU, and they were shaded again on every frame anything else
+/// animated. Now they are drawn into a bitmap once per move, and a frame
+/// just copies that bitmap.
+class _BlobsPainter extends CustomPainter {
+  _BlobsPainter({
+    required this.spots,
+    required this.colors,
+    required this.resolution,
+    required this.cache,
+    required super.repaint,
+  });
+
+  final List<Alignment> Function() spots;
+  final List<Color> colors;
+
+  /// Bitmap pixels per logical pixel.
+  final double resolution;
+  final _BlobCache cache;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final at = spots();
+    final key = Object.hashAll([size, resolution, ...at, ...colors]);
+    if (cache.image == null || cache.key != key) {
+      final w = (size.width * resolution).ceil(), h = (size.height * resolution).ceil();
+      final recorder = ui.PictureRecorder();
+      final small = Canvas(recorder)..scale(w / size.width, h / size.height);
+      // Same layout as before: a 0.9 × 0.9 box aligned in the screen, with
+      // a circle as big as its shorter side.
+      final box = Size(size.width * 0.9, size.height * 0.9);
+      final radius = box.shortestSide / 2;
+      for (var i = 0; i < at.length; i++) {
+        final center = at[i].alongOffset(Offset(size.width - box.width, size.height - box.height)) + box.center(Offset.zero);
+        final rect = Rect.fromCircle(center: center, radius: radius);
+        small.drawOval(
+          rect,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              colors[i].withValues(alpha: 0.45),
+              colors[i].withValues(alpha: 0),
+            ]).createShader(rect),
+        );
+      }
+      final picture = recorder.endRecording();
+      cache.image?.dispose();
+      cache.image = picture.toImageSync(w, h);
+      cache.key = key;
+      picture.dispose();
+    }
+    final image = cache.image!;
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.low,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BlobsPainter old) => old.resolution != resolution || !listEquals(old.colors, colors);
 }
