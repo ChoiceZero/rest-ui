@@ -208,6 +208,36 @@ void main() {
     await teardown();
   });
 
+  testWidgets('glass background drifts without errors', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, uiStyle: UiStyle.glass, pages: [StandbyPage.clock]),
+      sizes['landscape']!,
+    );
+    // The colour fields move every two minutes, over 24 seconds.
+    await tester.pump(const Duration(minutes: 2));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets('the glass preview in Settings still blurs inside a glass section', (tester) async {
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, uiStyle: UiStyle.glass, pages: [StandbyPage.clock]),
+      sizes['portrait']!,
+    );
+    await tester.tap(find.byTooltip('Settings'));
+    await _settle(tester);
+    final previews = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_MiniStandby');
+    expect(previews, findsNWidgets(2));
+    // The Material preview has none; the glass one has a blur per panel.
+    expect(find.descendant(of: previews, matching: find.byType(BackdropFilter)), findsNWidgets(2));
+    await teardown();
+  });
+
   test('tool pages share one slot of the pager', () {
     expect(pageSlots(StandbyPage.values), [
       [StandbyPage.clock],
