@@ -216,7 +216,16 @@ class AccentControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = controller.value;
     final useDynamic = dynamicAvailable && s.useDynamicColor;
+    final media = AppScope.of(context).media;
     return Column(children: [
+      if (media.supported && !media.controlsOnly)
+        SwitchListTile(
+          secondary: const Icon(Icons.album_rounded),
+          title: const Text('Album art colours'),
+          subtitle: const Text('Match the cover of what is playing'),
+          value: s.albumColors,
+          onChanged: (v) => controller.update((s) => s.copyWith(albumColors: v)),
+        ),
       if (dynamicAvailable)
         SwitchListTile(
           secondary: const Icon(Icons.wallpaper_rounded),

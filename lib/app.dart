@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,50 @@ class RestApp extends StatefulWidget {
 }
 
 class _RestAppState extends State<RestApp> {
+  AppScope? _scope;
+
+  /// Cover art the [_artSeed] was taken from.
+  Uint8List? _seedArt;
+  Color? _artSeed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_scope != null) return;
+    final scope = _scope = AppScope.of(context);
+    scope.media.addListener(_updateArtSeed);
+    scope.settings.addListener(_updateArtSeed);
+    _updateArtSeed();
+  }
+
+  @override
+  void dispose() {
+    _scope?.media.removeListener(_updateArtSeed);
+    _scope?.settings.removeListener(_updateArtSeed);
+    super.dispose();
+  }
+
+  /// Picks the accent out of the current cover art, when that's wanted.
+  Future<void> _updateArtSeed() async {
+    final scope = _scope!;
+    final art = scope.settings.value.albumColors ? scope.media.nowPlaying?.art : null;
+    if (identical(art, _seedArt)) return;
+    _seedArt = art;
+    if (art == null) {
+      setState(() => _artSeed = null);
+      return;
+    }
+    try {
+      final scheme = await ColorScheme.fromImageProvider(
+        provider: ResizeImage(MemoryImage(art), width: 64, height: 64),
+        brightness: Brightness.dark,
+      );
+      if (mounted && identical(art, _seedArt)) setState(() => _artSeed = scheme.primary);
+    } on Object catch (_) {
+      // Undecodable artwork: keep the usual accent.
+    }
+  }
+
   (Color, UiStyle, bool)? _themeKey;
   ThemeData? _theme;
 
@@ -53,7 +98,7 @@ class _RestAppState extends State<RestApp> {
         builder: (context, _) {
           final s = settings.value;
           // Re-seed from the wallpaper primary so every M3 surface role exists.
-          final seed = s.useDynamicColor && dark != null ? dark.primary : Color(s.accentSeed);
+          final seed = _artSeed ?? (s.useDynamicColor && dark != null ? dark.primary : Color(s.accentSeed));
           return DynamicColorAvailability(
             available: dark != null,
             child: MaterialApp(

@@ -12,7 +12,7 @@ enum ClockFace { digital, bold, layered, codeRain, gauge }
 enum TempUnit { celsius, fahrenheit }
 
 /// Animated layer drawn behind every page.
-enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, matrix, photo }
+enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, matrix, photo, albumArt }
 
 /// How one standby page hands over to the next while swiping.
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
@@ -101,6 +101,7 @@ class Settings {
     this.uiStyle = UiStyle.material,
     this.useDynamicColor = true,
     this.accentSeed = 0xFF6750A4,
+    this.albumColors = false,
     this.clockFace = ClockFace.digital,
     this.use24h = true,
     this.showSeconds = false,
@@ -134,6 +135,9 @@ class Settings {
   /// Use Android 12+ wallpaper colours when available.
   final bool useDynamicColor;
   final int accentSeed;
+
+  /// Take the accent from the cover art of what is playing, when there is any.
+  final bool albumColors;
   final ClockFace clockFace;
   final bool use24h;
   final bool showSeconds;
@@ -188,6 +192,7 @@ class Settings {
     UiStyle? uiStyle,
     bool? useDynamicColor,
     int? accentSeed,
+    bool? albumColors,
     ClockFace? clockFace,
     bool? use24h,
     bool? showSeconds,
@@ -218,6 +223,7 @@ class Settings {
       uiStyle: uiStyle ?? this.uiStyle,
       useDynamicColor: useDynamicColor ?? this.useDynamicColor,
       accentSeed: accentSeed ?? this.accentSeed,
+      albumColors: albumColors ?? this.albumColors,
       clockFace: clockFace ?? this.clockFace,
       use24h: use24h ?? this.use24h,
       showSeconds: showSeconds ?? this.showSeconds,
@@ -250,6 +256,7 @@ class Settings {
         'uiStyle': uiStyle.name,
         'useDynamicColor': useDynamicColor,
         'accentSeed': accentSeed,
+        'albumColors': albumColors,
         'clockFace': clockFace.name,
         'use24h': use24h,
         'showSeconds': showSeconds,
@@ -298,6 +305,7 @@ class Settings {
       uiStyle: pickEnum('uiStyle', UiStyle.values, d.uiStyle),
       useDynamicColor: pick('useDynamicColor', d.useDynamicColor),
       accentSeed: pick('accentSeed', d.accentSeed),
+      albumColors: pick('albumColors', d.albumColors),
       clockFace: pickEnum('clockFace', ClockFace.values, d.clockFace),
       use24h: pick('use24h', d.use24h),
       showSeconds: pick('showSeconds', d.showSeconds),
