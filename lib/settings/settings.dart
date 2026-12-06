@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum UiStyle { material, glass }
 
 /// Looks of the clock page, in the order they are swiped through.
-enum ClockFace { digital, analog, bold, layered, codeRain, gauge }
+enum ClockFace { digital, bold, layered, codeRain, gauge }
 
 enum TempUnit { celsius, fahrenheit }
 
