@@ -565,7 +565,7 @@ void main() {
     expect(HSVColor.fromColor(blue).hue, inInclusiveRange(190, 260));
 
     // Extracting colours decodes the image, which needs real async.
-    await tester.runAsync(() async => settings.update((s) => s.copyWith(albumColors: true)));
+    await tester.runAsync(() async => settings.update((s) => s.copyWith(colorSource: ColorSource.albumArt)));
     for (var i = 0; i < 20 && primary() == blue; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 300)); // theme cross-fade
@@ -576,10 +576,31 @@ void main() {
     final hue = HSVColor.fromColor(primary()).hue;
     expect(hue < 40 || hue > 320, isTrue, reason: 'primary $hue should be red');
 
-    settings.update((s) => s.copyWith(albumColors: false));
+    settings.update((s) => s.copyWith(colorSource: ColorSource.accent));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(primary(), blue);
+    await teardown();
+  });
+
+  testWidgets('the landscape photo can set the theme colours', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, accentSeed: 0xFF0B57D0, pages: [StandbyPage.clock]),
+      sizes['landscape']!,
+    );
+    Color primary() => Theme.of(tester.element(find.byType(StandbyScreen))).colorScheme.primary;
+    final blue = primary();
+    await tester.runAsync(
+      () async => settings.update((s) => s.copyWith(colorSource: ColorSource.photo, scenePhoto: () => 'desert-dunes')),
+    );
+    for (var i = 0; i < 20 && primary() == blue; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), anyOf(isNull, isA<MissingPluginException>()));
+    expect(primary(), isNot(blue));
     await teardown();
   });
 

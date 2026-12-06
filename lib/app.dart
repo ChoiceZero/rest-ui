@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +6,7 @@ import 'app_scope.dart';
 import 'settings/settings.dart';
 import 'setup/setup_screen.dart';
 import 'standby/standby_screen.dart';
+import 'ui/photos.dart';
 import 'ui/theme.dart';
 
 /// Whether the platform supplied wallpaper-based colours.
@@ -32,8 +32,8 @@ class RestApp extends StatefulWidget {
 class _RestAppState extends State<RestApp> {
   AppScope? _scope;
 
-  /// Cover art the [_artSeed] was taken from.
-  Uint8List? _seedArt;
+  /// Album cover bytes or photo id the [_artSeed] was taken from.
+  Object? _seedSource;
   Color? _artSeed;
 
   @override
@@ -43,6 +43,8 @@ class _RestAppState extends State<RestApp> {
     final scope = _scope = AppScope.of(context);
     scope.media.addListener(_updateArtSeed);
     scope.settings.addListener(_updateArtSeed);
+    // Auto photos change with the time of day.
+    scope.clock.addListener(_updateArtSeed);
     _updateArtSeed();
   }
 
@@ -50,25 +52,32 @@ class _RestAppState extends State<RestApp> {
   void dispose() {
     _scope?.media.removeListener(_updateArtSeed);
     _scope?.settings.removeListener(_updateArtSeed);
+    _scope?.clock.removeListener(_updateArtSeed);
     super.dispose();
   }
 
-  /// Picks the accent out of the current cover art, when that's wanted.
+  /// Picks the accent out of the album cover or the landscape photo, when
+  /// that's the chosen colour source.
   Future<void> _updateArtSeed() async {
     final scope = _scope!;
-    final art = scope.settings.value.albumColors ? scope.media.nowPlaying?.art : null;
-    if (identical(art, _seedArt)) return;
-    _seedArt = art;
-    if (art == null) {
+    final s = scope.settings.value;
+    final cover = s.colorSource == ColorSource.albumArt ? scope.media.nowPlaying?.art : null;
+    final photo = s.colorSource == ColorSource.photo
+        ? resolvePhoto(s.scenePhoto, scope.clock.value, scope.photos.photos)
+        : null;
+    final Object? source = cover ?? photo?.id;
+    if (source is String ? source == _seedSource : identical(source, _seedSource)) return;
+    _seedSource = source;
+    if (source == null) {
       setState(() => _artSeed = null);
       return;
     }
     try {
       final scheme = await ColorScheme.fromImageProvider(
-        provider: ResizeImage(MemoryImage(art), width: 64, height: 64),
+        provider: ResizeImage(cover != null ? MemoryImage(cover) : photo!.image, width: 64, height: 64),
         brightness: Brightness.dark,
       );
-      if (mounted && identical(art, _seedArt)) setState(() => _artSeed = scheme.primary);
+      if (mounted && identical(source, _seedSource)) setState(() => _artSeed = scheme.primary);
     } on Object catch (_) {
       // Undecodable artwork: keep the usual accent.
     }
