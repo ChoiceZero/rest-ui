@@ -63,18 +63,35 @@ const toolStack = [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatc
 
 /// Groups [pages] into the slots of the horizontal pager. The enabled tool
 /// pages share one slot, where the first of them would be, and are swiped
-/// vertically inside it.
+/// vertically inside it. Info is the top slide of the clock's slot.
 List<List<StandbyPage>> pageSlots(List<StandbyPage> pages) {
   final tools = [for (final p in toolStack) if (pages.contains(p)) p];
+  final clock = pages.contains(StandbyPage.clock);
+  final clockSlot = [for (final p in clockStack) if (pages.contains(p)) p];
   return [
     for (final p in pages)
-      if (!toolStack.contains(p)) [p] else if (p == pages.firstWhere(toolStack.contains)) tools,
+      if (clock && clockStack.contains(p)) ...[
+        if (p == pages.firstWhere(clockStack.contains)) clockSlot,
+      ] else if (!toolStack.contains(p))
+        [p]
+      else if (p == pages.firstWhere(toolStack.contains))
+        tools,
   ];
 }
 
-String _slotLabel(List<StandbyPage> slot) => slot.length == 1 ? slot.single.label : 'Timers';
+/// The pages of the clock's slot, top to bottom.
+const clockStack = [StandbyPage.info, StandbyPage.clock];
 
-IconData _slotIcon(List<StandbyPage> slot) => slot.length == 1 ? slot.single.icon : Icons.av_timer_rounded;
+bool _isClockSlot(List<StandbyPage> slot) => slot.contains(StandbyPage.clock);
+
+/// The slot whose pages share [_StandbyScreenState._stackIndex].
+bool _isToolSlot(List<StandbyPage> slot) => slot.length > 1 && !_isClockSlot(slot);
+
+String _slotLabel(List<StandbyPage> slot) =>
+    _isClockSlot(slot) ? StandbyPage.clock.label : slot.length == 1 ? slot.single.label : 'Timers';
+
+IconData _slotIcon(List<StandbyPage> slot) =>
+    _isClockSlot(slot) ? StandbyPage.clock.icon : slot.length == 1 ? slot.single.icon : Icons.av_timer_rounded;
 
 /// The always-on display: swipe horizontally between pages, tap to reveal
 /// the page bar and settings button.
@@ -91,6 +108,8 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
   /// tool stack.
   int _index = 0;
   int _stackIndex = 0;
+  /// Whether the clock's slot shows Info, its top slide, instead of a face.
+  bool _onInfo = kIsWeb;
   bool _chromeVisible = true;
   Timer? _hideTimer;
   bool? _wakelockOn;
@@ -171,13 +190,17 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
   /// The page on screen, inside the tool stack if that is the slot shown.
   StandbyPage? get _current {
     final slot = _slots.elementAtOrNull(_index);
+    if (slot != null && _isClockSlot(slot)) {
+      return _onInfo && slot.contains(StandbyPage.info) ? StandbyPage.info : StandbyPage.clock;
+    }
     return slot?[_stackIndex.clamp(0, slot.length - 1)];
   }
 
   void _goTo(StandbyPage page) {
     final i = _slots.indexWhere((slot) => slot.contains(page));
     if (i < 0) return;
-    if (_slots[i].length > 1) setState(() => _stackIndex = _slots[i].indexOf(page));
+    if (_isClockSlot(_slots[i])) setState(() => _onInfo = page == StandbyPage.info);
+    if (_isToolSlot(_slots[i])) setState(() => _stackIndex = _slots[i].indexOf(page));
     _goToSlot(i);
   }
 
@@ -205,7 +228,8 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
     final scope = AppScope.of(context);
     final slots = pageSlots(orderedPages(scope.settings.value, mediaSupported: scope.media.supported));
     final i = current == null ? -1 : slots.indexWhere((slot) => slot.contains(current));
-    if (i >= 0 && slots[i].length > 1) setState(() => _stackIndex = slots[i].indexOf(current!));
+    if (i >= 0 && _isClockSlot(slots[i])) setState(() => _onInfo = current == StandbyPage.info);
+    if (i >= 0 && _isToolSlot(slots[i])) setState(() => _stackIndex = slots[i].indexOf(current!));
     if (_pages.hasClients) _pages.jumpToPage(i < 0 ? 0 : i);
     _scheduleHide();
   }
@@ -221,7 +245,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
         final order = orderedPages(s, mediaSupported: AppScope.of(context).media.supported);
         _slots = pageSlots(order);
         if (_index >= _slots.length) _index = _slots.length - 1;
-        final stack = _slots.firstWhere((slot) => slot.length > 1, orElse: () => const []);
+        final stack = _slots.firstWhere(_isToolSlot, orElse: () => const []);
         if (_stackIndex >= stack.length) _stackIndex = math.max(0, stack.length - 1);
         return Scaffold(
           backgroundColor: Colors.black,
@@ -272,6 +296,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
   }
 
   Widget _buildSlot(List<StandbyPage> slot, Settings s) {
+    if (_isClockSlot(slot)) return _clockFaces(s, withInfo: slot.contains(StandbyPage.info));
     if (slot.length == 1) return KeyedSubtree(key: ValueKey(slot.single), child: _buildPage(slot.single, s));
     return VerticalStack<StandbyPage>(
       key: const ValueKey('tools'),
@@ -287,24 +312,28 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
     );
   }
 
-  /// The clock page: one face at a time, swiped vertically like the tools.
-  Widget _clockFaces(Settings s) {
-    final faces = ClockFace.values;
-    return VerticalStack<ClockFace>(
-      items: faces,
-      index: faces.indexOf(s.clockFace),
+  /// The clock page: one face at a time, swiped vertically like the tools,
+  /// under Info (null) when that page is on.
+  Widget _clockFaces(Settings s, {required bool withInfo}) {
+    final items = <ClockFace?>[if (withInfo) null, ...ClockFace.values];
+    return VerticalStack<ClockFace?>(
+      key: ValueKey(withInfo),
+      items: items,
+      index: withInfo && _onInfo ? 0 : items.indexOf(s.clockFace),
       motion: s.motion,
       railVisible: _chromeVisible,
       onChanged: (i) {
-        AppScope.of(context).settings.update((s) => s.copyWith(clockFace: faces[i]));
+        final face = items[i];
+        setState(() => _onInfo = face == null);
+        if (face != null) AppScope.of(context).settings.update((s) => s.copyWith(clockFace: face));
         _showChrome();
       },
-      builder: (face) => ClockPage(settings: s, face: face),
+      builder: (face) => face == null ? InfoPage(settings: s) : ClockPage(settings: s, face: face),
     );
   }
 
   Widget _buildPage(StandbyPage page, Settings s) => switch (page) {
-        StandbyPage.clock => _clockFaces(s),
+        StandbyPage.clock => _clockFaces(s, withInfo: false),
         StandbyPage.info => InfoPage(settings: s),
         StandbyPage.calendar => const CalendarPage(),
         StandbyPage.weather => WeatherPage(settings: s),

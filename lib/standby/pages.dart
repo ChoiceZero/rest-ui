@@ -25,20 +25,6 @@ class ClockPage extends StatelessWidget {
     Widget framed(Widget child) => SafeArea(child: Padding(padding: const EdgeInsets.all(28), child: child));
     return switch (face) {
       ClockFace.digital => framed(Center(child: DigitalClock(settings: settings))),
-      ClockFace.analog => framed(OrientationBuilder(builder: (context, o) {
-          final date = TickBuilder(
-            clock: AppScope.of(context).clock,
-            builder: (context, now) => Text(
-              formatDate(now),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 24, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-          );
-          final clock = Expanded(child: Center(child: AnalogClock(settings: settings)));
-          return o == Orientation.landscape
-              ? Row(children: [clock, const SizedBox(width: 32), Expanded(child: Center(child: date))])
-              : Column(children: [clock, const SizedBox(height: 24), date]);
-        })),
       ClockFace.bold => BoldClock(settings: settings),
       ClockFace.layered => LayeredClock(settings: settings),
       ClockFace.codeRain => CodeRainClock(settings: settings),

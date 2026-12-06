@@ -238,10 +238,9 @@ void main() {
     await teardown();
   });
 
-  test('tool pages share one slot of the pager', () {
+  test('tool pages share one slot of the pager, and Info tops the clock slot', () {
     expect(pageSlots(StandbyPage.values), [
-      [StandbyPage.clock],
-      [StandbyPage.info],
+      [StandbyPage.info, StandbyPage.clock],
       [StandbyPage.calendar],
       [StandbyPage.weather],
       [StandbyPage.nowPlaying],
@@ -369,8 +368,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Down'));
     await _settle(tester);
-    expect(shown(), ClockFace.analog);
-    expect(settings.value.clockFace, ClockFace.analog);
+    expect(shown(), ClockFace.bold);
+    expect(settings.value.clockFace, ClockFace.bold);
 
     await tester.tap(find.byTooltip('Up'));
     await _settle(tester);
@@ -387,6 +386,25 @@ void main() {
     settings.update((s) => s.copyWith(clockFace: ClockFace.bold));
     await _settle(tester);
     expect(shown(), ClockFace.bold);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets('Info is the first vertical slide of the clock tab', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.clock, StandbyPage.info, StandbyPage.calendar]),
+      sizes['landscape']!,
+    );
+    expect(find.byType(ClockPage), findsOneWidget);
+    expect(find.byType(InfoPage), findsNothing);
+    await tester.tap(find.byTooltip('Up'));
+    await _settle(tester);
+    expect(find.byType(InfoPage), findsOneWidget);
+    expect(settings.value.clockFace, ClockFace.digital);
+    await tester.tap(find.byTooltip('Down'));
+    await _settle(tester);
+    expect(tester.widget<ClockPage>(find.byType(ClockPage)).face, ClockFace.digital);
     expect(tester.takeException(), isNull);
     await teardown();
   });

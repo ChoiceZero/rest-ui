@@ -15,7 +15,6 @@ import 'common.dart';
 extension ClockFaceX on ClockFace {
   String get label => switch (this) {
     ClockFace.digital => 'Digital',
-    ClockFace.analog => 'Analog',
     ClockFace.bold => 'Bold',
     ClockFace.layered => 'Layered',
     ClockFace.codeRain => 'Code rain',
@@ -24,7 +23,6 @@ extension ClockFaceX on ClockFace {
 
   IconData get icon => switch (this) {
     ClockFace.digital => Icons.schedule_rounded,
-    ClockFace.analog => Icons.watch_later_outlined,
     ClockFace.bold => Icons.format_bold_rounded,
     ClockFace.layered => Icons.layers_rounded,
     ClockFace.codeRain => Icons.grain_rounded,
