@@ -13,7 +13,7 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 
 **🌐 Website: [choicezero.github.io/rest-ui](https://choicezero.github.io/rest-ui/)** ·
 **[Download a release](https://github.com/ChoiceZero/rest-ui/releases/latest)**
-(Android APK, Windows installer, macOS DMG, Linux .deb / .tar.gz)
+(Android APK, Windows installer, macOS DMG, Linux .deb / AppImage / .tar.gz)
 
 <a href="https://buymeacoffee.com/choicezero"><img src="docs/bmc-button.png" height="44" alt="Buy me a coffee"></a>
 

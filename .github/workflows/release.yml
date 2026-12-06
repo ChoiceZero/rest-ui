@@ -134,6 +134,7 @@ jobs:
           tar -czf "dist/rest-ui-$V-linux-x64.tar.gz" -C build/linux/x64/release bundle \
             --transform 's,^bundle,rest-ui,'
           linux/packaging/build_deb.sh "$V" dist
+          linux/packaging/build_appimage.sh "$V" dist
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -251,7 +252,7 @@ jobs:
           | Android + Now playing | \`rest-ui-$V-android-media-access.apk\`: Now playing also shows the title, artwork and a seek bar. It needs notification access, so Play Protect blocks it when installed from a browser or file manager; install it with \`adb install\` or turn Play Protect scanning off first |
           | Windows | \`rest-ui-$V-windows-x64-setup.exe\` installer, or the portable \`.zip\` |
           | macOS | \`rest-ui-$V-macos.dmg\` (universal) |
-          | Linux | \`rest-ui-$V-linux-amd64.deb\` or the portable \`.tar.gz\` |
+          | Linux | \`rest-ui-$V-linux-amd64.deb\`, the \`rest-ui-$V-linux-x86_64.AppImage\` (\`chmod +x\` and run it), or the portable \`.tar.gz\` |
           | Web | Live at https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/, or self-host \`rest-ui-$V-web.zip\` |
 
           The macOS build is not notarized: the first time, right-click the app → **Open**, or run
