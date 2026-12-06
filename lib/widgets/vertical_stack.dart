@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../ui/surfaces.dart';
@@ -58,6 +59,24 @@ class _VerticalStackState<T> extends State<VerticalStack<T>> {
   /// Moves one item up or down, wrapping around at the ends.
   void _step(int delta) => _show((_shown + delta) % widget.items.length);
 
+  Duration? _lastWheel;
+
+  /// A mouse wheel or trackpad scroll moves one whole item, instead of
+  /// dragging the page part of the way. A burst of wheel events counts once.
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (event) {
+      final last = _lastWheel;
+      if (last != null && event.timeStamp - last < const Duration(milliseconds: 350)) return;
+      _lastWheel = event.timeStamp;
+      final target = (_shown + ((event as PointerScrollEvent).scrollDelta.dy > 0 ? 1 : -1)).clamp(
+        0,
+        widget.items.length - 1,
+      );
+      if (target != _shown) _show(target);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = widget.index.clamp(0, widget.items.length - 1);
@@ -69,10 +88,15 @@ class _VerticalStackState<T> extends State<VerticalStack<T>> {
           scrollDirection: Axis.vertical,
           itemCount: widget.items.length,
           onPageChanged: widget.onChanged,
-          itemBuilder: (context, i) => Padding(
-            // Room for the rail.
-            padding: const EdgeInsets.only(right: 24),
-            child: KeyedSubtree(key: ValueKey(widget.items[i]), child: widget.builder(widget.items[i])),
+          // The listener sits inside the PageView so it claims wheel events
+          // before the PageView's own scrolling does.
+          itemBuilder: (context, i) => Listener(
+            onPointerSignal: _onPointerSignal,
+            child: Padding(
+              // Room for the rail.
+              padding: const EdgeInsets.only(right: 24),
+              child: KeyedSubtree(key: ValueKey(widget.items[i]), child: widget.builder(widget.items[i])),
+            ),
           ),
         ),
         IgnorePointer(
