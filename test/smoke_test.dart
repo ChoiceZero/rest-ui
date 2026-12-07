@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show sleep;
 
 import 'package:flutter/material.dart';
@@ -84,6 +85,10 @@ Future<(SettingsController, Future<void> Function())> _boot(
 
 /// Plays a fixed track so the Now playing page has content.
 class _FakeMedia implements MediaBackend {
+  _FakeMedia({this.art});
+
+  /// Cover art sent with the session.
+  final Uint8List? art;
   final _events = StreamController<Map<Object?, Object?>>.broadcast();
   final commands = <String>[];
 
@@ -104,6 +109,7 @@ class _FakeMedia implements MediaBackend {
           'position': 30000,
           'duration': 200000,
           'canSeek': true,
+          'art': ?art,
         },
       });
 
@@ -535,6 +541,66 @@ void main() {
     await tester.tap(find.byTooltip('Next'));
     await tester.pump();
     expect(fake.commands, ['previous', 'toggle', 'next']);
+    await teardown();
+  });
+
+  testWidgets('album art fills the background and tints the theme', (tester) async {
+    // An 8×8 solid red PNG.
+    final red = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO4oKCAFTEMLQkAvk5EAfjoixEAAAAASUVORK5CYII=');
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(
+        setupDone: true,
+        backgroundFx: BackgroundFx.albumArt,
+        accentSeed: 0xFF0B57D0, // blue, so a red accent can only come from the art
+        pages: [StandbyPage.clock],
+      ),
+      sizes['landscape']!,
+      media: _FakeMedia(art: red),
+    );
+    expect(find.descendant(of: find.byType(AlbumArtBackdrop), matching: find.byType(Image)), findsOneWidget);
+
+    Color primary() => Theme.of(tester.element(find.byType(StandbyScreen))).colorScheme.primary;
+    final blue = primary();
+    expect(HSVColor.fromColor(blue).hue, inInclusiveRange(190, 260));
+
+    // Extracting colours decodes the image, which needs real async.
+    await tester.runAsync(() async => settings.update((s) => s.copyWith(colorSource: ColorSource.albumArt)));
+    for (var i = 0; i < 20 && primary() == blue; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 300)); // theme cross-fade
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    // Real async also lets the battery plugin's (absent) channel fail.
+    expect(tester.takeException(), anyOf(isNull, isA<MissingPluginException>()));
+    final hue = HSVColor.fromColor(primary()).hue;
+    expect(hue < 40 || hue > 320, isTrue, reason: 'primary $hue should be red');
+
+    settings.update((s) => s.copyWith(colorSource: ColorSource.accent));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(primary(), blue);
+    await teardown();
+  });
+
+  testWidgets('the landscape photo can set the theme colours', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, accentSeed: 0xFF0B57D0, pages: [StandbyPage.clock]),
+      sizes['landscape']!,
+    );
+    Color primary() => Theme.of(tester.element(find.byType(StandbyScreen))).colorScheme.primary;
+    final blue = primary();
+    await tester.runAsync(
+      () async => settings.update((s) => s.copyWith(colorSource: ColorSource.photo, scenePhoto: () => 'desert-dunes')),
+    );
+    for (var i = 0; i < 20 && primary() == blue; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), anyOf(isNull, isA<MissingPluginException>()));
+    expect(primary(), isNot(blue));
     await teardown();
   });
 

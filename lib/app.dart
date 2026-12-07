@@ -6,6 +6,7 @@ import 'app_scope.dart';
 import 'settings/settings.dart';
 import 'setup/setup_screen.dart';
 import 'standby/standby_screen.dart';
+import 'ui/photos.dart';
 import 'ui/theme.dart';
 
 /// Whether the platform supplied wallpaper-based colours.
@@ -29,6 +30,59 @@ class RestApp extends StatefulWidget {
 }
 
 class _RestAppState extends State<RestApp> {
+  AppScope? _scope;
+
+  /// Album cover bytes or photo id the [_artSeed] was taken from.
+  Object? _seedSource;
+  Color? _artSeed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_scope != null) return;
+    final scope = _scope = AppScope.of(context);
+    scope.media.addListener(_updateArtSeed);
+    scope.settings.addListener(_updateArtSeed);
+    // Auto photos change with the time of day.
+    scope.clock.addListener(_updateArtSeed);
+    _updateArtSeed();
+  }
+
+  @override
+  void dispose() {
+    _scope?.media.removeListener(_updateArtSeed);
+    _scope?.settings.removeListener(_updateArtSeed);
+    _scope?.clock.removeListener(_updateArtSeed);
+    super.dispose();
+  }
+
+  /// Picks the accent out of the album cover or the landscape photo, when
+  /// that's the chosen colour source.
+  Future<void> _updateArtSeed() async {
+    final scope = _scope!;
+    final s = scope.settings.value;
+    final cover = s.colorSource == ColorSource.albumArt ? scope.media.nowPlaying?.art : null;
+    final photo = s.colorSource == ColorSource.photo
+        ? resolvePhoto(s.scenePhoto, scope.clock.value, scope.photos.photos)
+        : null;
+    final Object? source = cover ?? photo?.id;
+    if (source is String ? source == _seedSource : identical(source, _seedSource)) return;
+    _seedSource = source;
+    if (source == null) {
+      setState(() => _artSeed = null);
+      return;
+    }
+    try {
+      final scheme = await ColorScheme.fromImageProvider(
+        provider: ResizeImage(cover != null ? MemoryImage(cover) : photo!.image, width: 64, height: 64),
+        brightness: Brightness.dark,
+      );
+      if (mounted && identical(source, _seedSource)) setState(() => _artSeed = scheme.primary);
+    } on Object catch (_) {
+      // Undecodable artwork: keep the usual accent.
+    }
+  }
+
   (Color, UiStyle, bool)? _themeKey;
   ThemeData? _theme;
 
@@ -53,7 +107,7 @@ class _RestAppState extends State<RestApp> {
         builder: (context, _) {
           final s = settings.value;
           // Re-seed from the wallpaper primary so every M3 surface role exists.
-          final seed = s.useDynamicColor && dark != null ? dark.primary : Color(s.accentSeed);
+          final seed = _artSeed ?? (s.useDynamicColor && dark != null ? dark.primary : Color(s.accentSeed));
           return DynamicColorAvailability(
             available: dark != null,
             child: MaterialApp(

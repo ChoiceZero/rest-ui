@@ -9,10 +9,13 @@ enum UiStyle { material, glass }
 /// Looks of the clock page, in the order they are swiped through.
 enum ClockFace { digital, bold, layered, codeRain, gauge }
 
+/// Where the accent colour comes from.
+enum ColorSource { accent, albumArt, photo }
+
 enum TempUnit { celsius, fahrenheit }
 
 /// Animated layer drawn behind every page.
-enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, matrix, photo }
+enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, matrix, photo, albumArt }
 
 /// How one standby page hands over to the next while swiping.
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
@@ -101,6 +104,7 @@ class Settings {
     this.uiStyle = UiStyle.material,
     this.useDynamicColor = true,
     this.accentSeed = 0xFF6750A4,
+    this.colorSource = ColorSource.accent,
     this.clockFace = ClockFace.digital,
     this.use24h = true,
     this.showSeconds = false,
@@ -134,6 +138,10 @@ class Settings {
   /// Use Android 12+ wallpaper colours when available.
   final bool useDynamicColor;
   final int accentSeed;
+
+  /// Take the accent from the album cover or the landscape photo instead.
+  /// Falls back to the usual accent when there is no such picture.
+  final ColorSource colorSource;
   final ClockFace clockFace;
   final bool use24h;
   final bool showSeconds;
@@ -188,6 +196,7 @@ class Settings {
     UiStyle? uiStyle,
     bool? useDynamicColor,
     int? accentSeed,
+    ColorSource? colorSource,
     ClockFace? clockFace,
     bool? use24h,
     bool? showSeconds,
@@ -218,6 +227,7 @@ class Settings {
       uiStyle: uiStyle ?? this.uiStyle,
       useDynamicColor: useDynamicColor ?? this.useDynamicColor,
       accentSeed: accentSeed ?? this.accentSeed,
+      colorSource: colorSource ?? this.colorSource,
       clockFace: clockFace ?? this.clockFace,
       use24h: use24h ?? this.use24h,
       showSeconds: showSeconds ?? this.showSeconds,
@@ -250,6 +260,7 @@ class Settings {
         'uiStyle': uiStyle.name,
         'useDynamicColor': useDynamicColor,
         'accentSeed': accentSeed,
+        'colorSource': colorSource.name,
         'clockFace': clockFace.name,
         'use24h': use24h,
         'showSeconds': showSeconds,
@@ -298,6 +309,7 @@ class Settings {
       uiStyle: pickEnum('uiStyle', UiStyle.values, d.uiStyle),
       useDynamicColor: pick('useDynamicColor', d.useDynamicColor),
       accentSeed: pick('accentSeed', d.accentSeed),
+      colorSource: pickEnum('colorSource', ColorSource.values, d.colorSource),
       clockFace: pickEnum('clockFace', ClockFace.values, d.clockFace),
       use24h: pick('use24h', d.use24h),
       showSeconds: pick('showSeconds', d.showSeconds),

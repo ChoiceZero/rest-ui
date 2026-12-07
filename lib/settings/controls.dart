@@ -216,8 +216,23 @@ class AccentControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = controller.value;
     final useDynamic = dynamicAvailable && s.useDynamicColor;
+    final media = AppScope.of(context).media;
     return Column(children: [
-      if (dynamicAvailable)
+      ControlTile(
+        icon: Icons.palette_rounded,
+        title: 'Colours from',
+        control: Choice<ColorSource>(
+          value: s.colorSource,
+          options: {
+            ColorSource.accent: 'Accent',
+            if (media.supported && !media.controlsOnly || s.colorSource == ColorSource.albumArt)
+              ColorSource.albumArt: 'Album art',
+            ColorSource.photo: 'Photo',
+          },
+          onChanged: (v) => controller.update((s) => s.copyWith(colorSource: v)),
+        ),
+      ),
+      if (dynamicAvailable && s.colorSource == ColorSource.accent)
         SwitchListTile(
           secondary: const Icon(Icons.wallpaper_rounded),
           title: const Text('Wallpaper colours'),
@@ -225,7 +240,7 @@ class AccentControls extends StatelessWidget {
           value: s.useDynamicColor,
           onChanged: (v) => controller.update((s) => s.copyWith(useDynamicColor: v)),
         ),
-      if (!useDynamic)
+      if (!useDynamic && s.colorSource == ColorSource.accent)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: Wrap(spacing: 12, runSpacing: 12, children: [

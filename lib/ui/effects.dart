@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../app_scope.dart';
 import '../settings/settings.dart';
 import 'photos.dart';
 
@@ -17,6 +18,7 @@ extension BackgroundFxX on BackgroundFx {
         BackgroundFx.dotTerrain => 'Dot terrain',
         BackgroundFx.matrix => 'Matrix rain',
         BackgroundFx.photo => 'Photo',
+        BackgroundFx.albumArt => 'Album art',
       };
 
   IconData get icon => switch (this) {
@@ -26,6 +28,7 @@ extension BackgroundFxX on BackgroundFx {
         BackgroundFx.dotTerrain => Icons.grid_4x4_rounded,
         BackgroundFx.matrix => Icons.terminal_rounded,
         BackgroundFx.photo => Icons.landscape_rounded,
+        BackgroundFx.albumArt => Icons.album_rounded,
       };
 }
 
@@ -90,6 +93,7 @@ class FxLayer extends StatelessWidget {
     if (fx == BackgroundFx.photo) {
       return PhotoScene(photoId: photoId, motion: motion, dim: 0.5);
     }
+    if (fx == BackgroundFx.albumArt) return const AlbumArtBackdrop();
     final scheme = Theme.of(context).colorScheme;
     final colors = (scheme.primary, scheme.tertiary);
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -445,4 +449,45 @@ class _MatrixRainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MatrixRainPainter old) => old.dpr != dpr;
+}
+
+/// The cover of what is playing, blurred and dimmed to fill the screen.
+/// Black when nothing with artwork is playing.
+class AlbumArtBackdrop extends StatelessWidget {
+  const AlbumArtBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final media = AppScope.maybeOf(context)?.media;
+    if (media == null) return const SizedBox.expand();
+    return ListenableBuilder(
+      listenable: media,
+      builder: (context, _) {
+        final art = media.nowPlaying?.art;
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 800),
+          child: art == null
+              ? const SizedBox.expand()
+              : RepaintBoundary(
+                  key: ValueKey(art),
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40, tileMode: TileMode.clamp),
+                    child: ColorFiltered(
+                      // Dim so content on top stays readable.
+                      colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.45), BlendMode.srcATop),
+                      // The blur hides detail, so a small decode is enough.
+                      child: Image(
+                        image: ResizeImage(MemoryImage(art), width: 256, height: 256, policy: ResizeImagePolicy.fit),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                ),
+        );
+      },
+    );
+  }
 }
