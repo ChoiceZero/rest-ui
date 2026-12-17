@@ -70,7 +70,9 @@ class MediaBridge(
     private var trackAt = 0L
     private var watchingBroadcasts = false
     private val trackReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context?, intent: Intent?) = onTrack(intent ?: return)
+        override fun onReceive(c: Context?, intent: Intent?) {
+            if (intent != null) onTrack(intent)
+        }
     }
 
     private var sink: EventChannel.EventSink? = null
