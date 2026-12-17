@@ -109,7 +109,9 @@ Tap anywhere to show the settings button.
   browser's storage on the web), and the ✕ on a photo removes it.
 
 You can switch any page on or off in Settings → Pages. Tap the screen to show
-the page bar.
+the page bar: one pill per page, and Settings at its end. The chips under the
+Settings title jump to each group. Settings → About has the developer, source
+code, donations, privacy and licences.
 
 ## Look
 

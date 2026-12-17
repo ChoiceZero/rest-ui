@@ -8,6 +8,7 @@ import '../services/weather.dart';
 import '../standby/standby_screen.dart';
 import '../standby/tool_pages.dart';
 import '../ui/effects.dart';
+import '../ui/expressive.dart';
 import '../ui/photos.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
@@ -15,33 +16,61 @@ import 'settings.dart';
 
 /// Building blocks shared by the setup flow and the settings screen.
 
+/// A titled group of rows. In Material each row is its own card, rounder at
+/// the group's ends, as in Material 3 Expressive lists; glass keeps one pane.
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({super.key, required this.title, required this.children});
+  const SettingsSection({super.key, required this.title, required this.children, this.icon});
 
   final String title;
+  final IconData? icon;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text(
-            title,
-            style: TextStyle(
-              color: RestTheme.of(context).glass ? Colors.white70 : Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
+    final glass = RestTheme.of(context).glass;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = glass ? Colors.white70 : scheme.primary;
+    Widget body;
+    if (glass) {
+      body = RestPanel(radius: 28, padding: const EdgeInsets.symmetric(vertical: 8), child: Column(children: children));
+    } else {
+      var color = scheme.surfaceContainer;
+      if (RestTheme.of(context).translucent) color = color.withValues(alpha: 0.78);
+      body = Column(children: [
+        for (var i = 0; i < children.length; i++)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 3),
+            child: Material(
+              color: color,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(i == 0 ? 28 : 8),
+                bottom: Radius.circular(i == children.length - 1 ? 28 : 8),
+              ),
+              child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: children[i]),
             ),
           ),
+      ]);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 20, 10),
+          child: Row(children: [
+            if (icon != null) ...[
+              ShapeBadge(
+                shape: WavyShape.cookie(),
+                color: glass ? Colors.white.withValues(alpha: 0.16) : scheme.secondaryContainer,
+                size: 34,
+                child: Icon(icon, size: 18, color: glass ? Colors.white : scheme.onSecondaryContainer),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Flexible(child: Text(title, style: displayFont(weight: 700, size: 18, color: accent))),
+          ]),
         ),
-        RestPanel(
-          radius: 28,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(children: children),
-        ),
+        body,
       ]),
     );
   }
