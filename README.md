@@ -36,11 +36,22 @@ Flex for the big type, scalloped and clover shapes, and wavy progress.
 | Control what the device is playing | ✓* | ✓ | — | — |
 | Play and control music files from the device | — | — | ✓ | — |
 | Calendar | ✓ | ✓ | ✓ | ✓ |
+| Events and to-dos from iCal (.ics) links | ✓ | ✓ | ✓ | ✓† |
+| Tasks | ✓ | ✓ | ✓ | ✓ |
 | Favorite links | ✓ | ✓ | ✓ | ✓ |
 | Battery | ✓ | — | — | — |
 | Timer, stopwatch, Pomodoro, breathing | ✓ | ✓ | ✓ | ✓ |
 | Landscape photos | ✓ | ✓ | ✓ | ✓ |
 | Link to this repo | — | — | — | ✓ |
+
+† In a browser, only calendar links whose server allows it (CORS) can be
+read. Many providers' links don't allow it.
+
+Calendar links are the iCal (.ics) address every calendar shares: in Google
+Calendar it's Settings → your calendar → *Secret address in iCal format*;
+iCloud and Outlook offer a "publish" or "share" link. Events repeat by the
+usual daily, weekly (on chosen days), monthly and yearly rules. Times with a
+time zone are read in the device's own zone.
 
 macOS gives apps no way to see or control other apps' playback, so there Now
 playing plays audio files you open from the device instead. Browsers can't
@@ -82,7 +93,11 @@ Tap anywhere to show the settings button.
   and battery, the weather, and what's playing (or today's date when
   nothing is). Stacked in portrait. The web build opens here first.
 - **Calendar**: today in a big scalloped badge next to the month, with the
-  week number.
+  week number. Add calendar links in Settings → Calendar & tasks and an
+  **Up next** list of the week joins it, with a dot on each busy day. Info's
+  date card then shows today's next event.
+- **Tasks**: your own to-do list, kept on this device: add, tick off, clear
+  the done ones. Open to-dos from your calendar links show below it.
 - **Weather**: the temperature and sky now in big type, today's high, low
   and feels-like, and the next six hours as tall pills.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for

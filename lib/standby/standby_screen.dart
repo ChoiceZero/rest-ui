@@ -17,6 +17,7 @@ import '../widgets/vertical_stack.dart';
 import 'breathe_page.dart';
 import 'links_page.dart';
 import 'pages.dart';
+import 'tasks_page.dart';
 import 'tool_pages.dart';
 import 'weather_page.dart';
 
@@ -25,6 +26,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.clock => 'Clock',
         StandbyPage.info => 'Info',
         StandbyPage.calendar => 'Calendar',
+        StandbyPage.tasks => 'Tasks',
         StandbyPage.weather => 'Weather',
         StandbyPage.nowPlaying => 'Now playing',
         StandbyPage.links => 'Links',
@@ -39,6 +41,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.clock => Icons.schedule_rounded,
         StandbyPage.info => Icons.notes_rounded,
         StandbyPage.calendar => Icons.calendar_month_rounded,
+        StandbyPage.tasks => Icons.checklist_rounded,
         StandbyPage.weather => Icons.wb_cloudy_rounded,
         StandbyPage.nowPlaying => Icons.graphic_eq_rounded,
         StandbyPage.links => Icons.link_rounded,
@@ -340,6 +343,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
         StandbyPage.clock => _clockFaces(s, withInfo: false),
         StandbyPage.info => InfoPage(settings: s),
         StandbyPage.calendar => const CalendarPage(),
+        StandbyPage.tasks => TasksPage(settings: s),
         StandbyPage.weather => WeatherPage(settings: s),
         StandbyPage.nowPlaying => const NowPlayingPage(),
         StandbyPage.links => LinksPage(settings: s),

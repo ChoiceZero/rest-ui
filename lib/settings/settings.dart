@@ -21,7 +21,7 @@ enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, matrix, photo, albumA
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
 
 /// Swipeable standby pages, in display order.
-enum StandbyPage { clock, info, calendar, weather, nowPlaying, links, timer, stopwatch, pomodoro, breathe, scenery }
+enum StandbyPage { clock, info, calendar, tasks, weather, nowPlaying, links, timer, stopwatch, pomodoro, breathe, scenery }
 
 /// Names used by earlier versions, mapped to their replacements.
 const _legacyFx = {'waves': 'dotWaves', 'particles': 'dotRipples', 'aurora': 'dotTerrain', 'scenery': 'photo'};
@@ -90,6 +90,28 @@ class FavoriteLink {
   int get hashCode => Object.hash(name, url);
 }
 
+/// A to-do on the tasks page.
+@immutable
+class TaskItem {
+  const TaskItem({required this.title, this.done = false});
+
+  final String title;
+  final bool done;
+
+  Map<String, Object> toJson() => {'title': title, 'done': done};
+
+  static TaskItem? fromJson(Object? json) {
+    if (json is! Map || json['title'] is! String) return null;
+    return TaskItem(title: json['title'] as String, done: json['done'] == true);
+  }
+
+  @override
+  bool operator ==(Object other) => other is TaskItem && other.title == title && other.done == done;
+
+  @override
+  int get hashCode => Object.hash(title, done);
+}
+
 /// Turns what someone typed ("example.com/news") into an absolute http(s)
 /// URL, or `null` if it can't be one.
 String? normalizeUrl(String input) {
@@ -133,6 +155,8 @@ class Settings {
     this.pomodoroRounds = 4,
     this.pomodoroAutoStart = true,
     this.links = const [],
+    this.calendarFeeds = const [],
+    this.tasks = const [],
   });
 
   /// Onboarding has been completed at least once.
@@ -195,6 +219,12 @@ class Settings {
   /// Websites on the favorite links page, in the order they were added.
   final List<FavoriteLink> links;
 
+  /// iCalendar (.ics) links whose events and to-dos the app shows.
+  final List<String> calendarFeeds;
+
+  /// To-dos on the tasks page, in the order they were added.
+  final List<TaskItem> tasks;
+
   Settings copyWith({
     bool? setupDone,
     UiStyle? uiStyle,
@@ -225,6 +255,8 @@ class Settings {
     int? pomodoroRounds,
     bool? pomodoroAutoStart,
     List<FavoriteLink>? links,
+    List<String>? calendarFeeds,
+    List<TaskItem>? tasks,
   }) {
     return Settings(
       setupDone: setupDone ?? this.setupDone,
@@ -256,6 +288,8 @@ class Settings {
       pomodoroRounds: pomodoroRounds ?? this.pomodoroRounds,
       pomodoroAutoStart: pomodoroAutoStart ?? this.pomodoroAutoStart,
       links: links == null ? this.links : List.unmodifiable(links),
+      calendarFeeds: calendarFeeds == null ? this.calendarFeeds : List.unmodifiable(calendarFeeds),
+      tasks: tasks == null ? this.tasks : List.unmodifiable(tasks),
     );
   }
 
@@ -291,6 +325,8 @@ class Settings {
         'pomodoroRounds': pomodoroRounds,
         'pomodoroAutoStart': pomodoroAutoStart,
         'links': [for (final l in links) l.toJson()],
+        'calendarFeeds': calendarFeeds,
+        'tasks': [for (final t in tasks) t.toJson()],
       };
 
   factory Settings.fromJson(Map<String, Object?> j) {
@@ -347,6 +383,15 @@ class Settings {
       links: List.unmodifiable([
         if (j['links'] is List)
           for (final l in j['links'] as List) ?FavoriteLink.fromJson(l),
+      ]),
+      calendarFeeds: List.unmodifiable([
+        if (j['calendarFeeds'] is List)
+          for (final f in j['calendarFeeds'] as List)
+            if (f is String) f,
+      ]),
+      tasks: List.unmodifiable([
+        if (j['tasks'] is List)
+          for (final t in j['tasks'] as List) ?TaskItem.fromJson(t),
       ]),
     );
   }

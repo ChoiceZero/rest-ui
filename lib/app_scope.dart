@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'services/battery.dart';
+import 'services/calendar.dart';
 import 'services/clock.dart';
 import 'services/media.dart';
 import 'services/timers.dart';
@@ -22,6 +23,7 @@ class AppScope extends InheritedWidget {
     required this.stopwatch,
     required this.pomodoro,
     required this.photos,
+    required this.calendar,
     required super.child,
   });
 
@@ -34,6 +36,7 @@ class AppScope extends InheritedWidget {
   final StopwatchService stopwatch;
   final PomodoroService pomodoro;
   final UserPhotos photos;
+  final CalendarService calendar;
 
   static AppScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!;
