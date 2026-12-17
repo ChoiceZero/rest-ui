@@ -189,7 +189,7 @@ void main() {
         case 'itunes.apple.com':
           return http.Response('rate limited', 403);
         case 'api.deezer.com':
-          expect(req.url.queryParameters['q'], 'artist:"Band" album:"Record"');
+          expect(req.url.queryParameters['q'], 'Band Record');
           return http.Response(jsonEncode({'data': [{'cover_xl': 'https://img.test/cover.jpg'}]}), 200);
         default:
           return http.Response.bytes([7, 7, 7], 200);

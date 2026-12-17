@@ -1,6 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Finds cover art online for a track whose player didn't send any, e.g.
@@ -52,7 +52,8 @@ Future<String?> _deezer(http.Client c, String artist, String album, String title
   final data = await _json(
     c,
     Uri.https('api.deezer.com', byAlbum ? '/search/album' : '/search', {
-      'q': byAlbum ? 'artist:"$artist" album:"$album"' : 'artist:"$artist" track:"$title"',
+      // Plain words: field queries (artist:"…") miss on accents and punctuation.
+      'q': '$artist ${byAlbum ? album : title}',
       'limit': '1',
     }),
   );
