@@ -47,9 +47,12 @@ either, so the web build has no music player.
 Play Protect blocks any app that asks for it when you install it from a
 browser or file manager ("App blocked to protect your device"). So the main
 APK does without it: Now playing and the mini player play, pause and skip
-whatever app is playing, but show no title, artwork or seek bar. Each release
-also has a `rest-ui-<version>-android-media-access.apk` with the full Now
-playing. Install that one with `adb install`, or turn off Play Protect
+whatever app is playing. Titles come from the track broadcasts many players
+send (Samsung Music, Poweramp, Spotify with "Device broadcast status" turned
+on in its settings, and others), and the artwork is looked up online from
+iTunes or Deezer. There is no seek bar, and apps that don't broadcast (such as
+YouTube Music) show no title. Each release also has a
+`rest-ui-<version>-android-media-access.apk` with the full Now playing. Install that one with `adb install`, or turn off Play Protect
 scanning first.
 
 ## Pages

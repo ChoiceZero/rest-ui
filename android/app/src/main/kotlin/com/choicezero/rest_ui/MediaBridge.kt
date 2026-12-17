@@ -1,8 +1,10 @@
 package com.choicezero.rest_ui
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.AudioManager
@@ -31,7 +33,9 @@ import java.io.ByteArrayOutputStream
  *
  * Builds without [MediaListenerService] (the default APK, so Play Protect
  * lets it install) can't read other apps' sessions. There it sends media
- * keys instead: play/pause/skip work, but there is no title or artwork.
+ * keys for play/pause/skip, and takes the title, artist and album from the
+ * track broadcasts many players send (Spotify only with "Device broadcast
+ * status" on). Dart then finds the artwork online.
  */
 class MediaBridge(
     private val context: Context,
@@ -60,6 +64,16 @@ class MediaBridge(
             override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) = emit()
         }
     } else null
+
+    /** Last track a player broadcast, and when, in the keys-only build. */
+    private var track: Map<String, Any?>? = null
+    private var trackAt = 0L
+    private var watchingBroadcasts = false
+    private val trackReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, intent: Intent?) {
+            if (intent != null) onTrack(intent)
+        }
+    }
 
     private var sink: EventChannel.EventSink? = null
     private var controller: MediaController? = null
@@ -195,6 +209,17 @@ class MediaBridge(
                 audio.registerAudioPlaybackCallback(playbackCallback, main)
                 watchingPlayback = true
             }
+            if (!watchingBroadcasts) {
+                val filter = IntentFilter().apply { TRACK_ACTIONS.forEach(::addAction) }
+                // Players are other apps, so the receiver must be exported.
+                val sticky = if (Build.VERSION.SDK_INT >= 33) {
+                    context.registerReceiver(trackReceiver, filter, Context.RECEIVER_EXPORTED)
+                } else {
+                    context.registerReceiver(trackReceiver, filter)
+                }
+                watchingBroadcasts = true
+                sticky?.let(::onTrack)
+            }
             return
         }
         if (watchingSessions || !hasAccess()) return
@@ -208,6 +233,10 @@ class MediaBridge(
     }
 
     private fun detach() {
+        if (watchingBroadcasts) {
+            context.unregisterReceiver(trackReceiver)
+            watchingBroadcasts = false
+        }
         if (watchingPlayback && playbackCallback != null) {
             audio.unregisterAudioPlaybackCallback(playbackCallback)
             watchingPlayback = false
@@ -252,12 +281,45 @@ class MediaBridge(
         out.success(mapOf("access" to access, "session" to session))
     }
 
-    /** Without session access all we know is whether audio is playing. */
+    /** A player's track broadcast: com.android.music style extras, or Poweramp's bundle. */
+    private fun onTrack(intent: Intent) {
+        val extras = intent.getBundleExtra("track") ?: intent.extras ?: return
+        val title = extras.getString("track") ?: extras.getString("title")
+        if (title.isNullOrBlank()) {
+            // A play-state-only broadcast: keep the track, refresh playing/position.
+            if (track != null) emit()
+            return
+        }
+        @Suppress("DEPRECATION")
+        fun long(vararg keys: String) = keys.firstNotNullOfOrNull { k ->
+            (extras.get(k) as? Number)?.toLong()?.takeIf { it > 0 }
+        } ?: 0L
+        var duration = long("duration", "length", "dur")
+        // Some players send seconds.
+        if (duration in 1..10_000) duration *= 1000
+        track = mapOf(
+            "title" to title,
+            "artist" to (extras.getString("artist") ?: ""),
+            "album" to (extras.getString("album") ?: ""),
+            "duration" to duration,
+            "position" to long("position", "playbackPosition", "pos"),
+        )
+        trackAt = android.os.SystemClock.elapsedRealtime()
+        emit()
+    }
+
+    /** Without session access: the broadcast track, if any, else just whether audio plays. */
     private fun keysOnly(): Map<String, Any?> {
         val playing = audio.isMusicActive
+        track?.let { t ->
+            var position = t["position"] as Long
+            if (playing && position > 0) position += android.os.SystemClock.elapsedRealtime() - trackAt
+            return t + mapOf("appName" to "Media controls", "playing" to playing, "position" to position)
+        }
+        // The hint goes in "album" so Dart doesn't look up artwork for it.
         return mapOf(
             "title" to if (playing) "Playing" else "Paused",
-            "artist" to "Play, pause and skip whatever app is playing",
+            "album" to "Play, pause and skip whatever app is playing",
             "appName" to "Media controls",
             "playing" to playing,
         )
@@ -325,5 +387,26 @@ class MediaBridge(
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     } catch (_: Exception) {
         pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+    }
+
+    private companion object {
+        /** Track broadcasts players send without being asked. */
+        val TRACK_ACTIONS = listOf(
+            "com.android.music.metachanged",
+            "com.android.music.playstatechanged",
+            "com.spotify.music.metadatachanged",
+            "com.spotify.music.playbackstatechanged",
+            "com.sec.android.app.music.metachanged",
+            "com.sec.android.app.music.playstatechanged",
+            "com.samsung.sec.android.MusicPlayer.metachanged",
+            "com.miui.player.metachanged",
+            "com.htc.music.metachanged",
+            "com.sonyericsson.music.metachanged",
+            "com.amazon.mp3.metachanged",
+            "com.andrew.apollo.metachanged",
+            "org.lineageos.eleven.metachanged",
+            "com.maxmpz.audioplayer.TRACK_CHANGED",
+            "com.maxmpz.audioplayer.STATUS_CHANGED",
+        )
     }
 }

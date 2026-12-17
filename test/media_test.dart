@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rest_ui/services/artwork.dart';
 import 'package:rest_ui/services/local_player.dart';
 import 'package:rest_ui/services/media.dart';
 
@@ -137,5 +141,75 @@ void main() {
     await pumpEventQueue();
     expect(media.nowPlaying, isNull);
     media.dispose();
+  });
+
+  test('tracks without artwork get it from the online lookup, once per album', () async {
+    final backend = _Backend();
+    final asked = <String>[];
+    final cover = Uint8List.fromList([9, 9]);
+    final media = MediaService(
+      backend: backend,
+      artLookup: (artist, album, title) async {
+        asked.add('$artist|$album|$title');
+        return cover;
+      },
+    );
+
+    // The keys-only placeholder has no artist, so nothing is looked up.
+    backend.events.add({'access': true, 'session': {'title': 'Playing', 'album': 'Play, pause and skip'}});
+    await pumpEventQueue();
+    expect(asked, isEmpty);
+
+    final track = {'title': 'Song', 'artist': 'Band', 'album': 'Record', 'playing': true};
+    backend.events.add({'access': true, 'session': track});
+    await pumpEventQueue();
+    expect(media.nowPlaying?.art, cover);
+
+    // Another track from the same album reuses it.
+    backend.events.add({'access': true, 'session': {...track, 'title': 'Next song'}});
+    await pumpEventQueue();
+    expect(media.nowPlaying?.art, cover);
+    expect(asked, ['Band|Record|Song']);
+
+    // Art the player sends wins.
+    final own = Uint8List.fromList([1]);
+    backend.events.add({'access': true, 'session': {...track, 'art': own}});
+    await pumpEventQueue();
+    expect(media.nowPlaying?.art, own);
+    expect(asked, hasLength(1));
+
+    media.dispose();
+  });
+
+  test('findArtwork asks iTunes, then Deezer when iTunes fails', () async {
+    final hits = <String>[];
+    final client = MockClient((req) async {
+      hits.add(req.url.host);
+      switch (req.url.host) {
+        case 'itunes.apple.com':
+          return http.Response('rate limited', 403);
+        case 'api.deezer.com':
+          expect(req.url.queryParameters['q'], 'Band Record');
+          return http.Response(
+              jsonEncode({
+                'data': [
+                  {'artist': {'name': 'Lullaby Band'}, 'cover_xl': 'https://img.test/wrong.jpg'},
+                  {'artist': {'name': 'Band'}, 'cover_xl': 'https://img.test/cover.jpg'},
+                ]
+              }),
+              200);
+        default:
+          return req.url.path == '/cover.jpg' ? http.Response.bytes([7, 7, 7], 200) : http.Response('', 404);
+      }
+    });
+    expect(await findArtwork('Band', 'Record', 'Song', client: client), [7, 7, 7]);
+    expect(hits, ['itunes.apple.com', 'api.deezer.com', 'img.test']);
+
+    final itunes = MockClient((req) async => req.url.host == 'itunes.apple.com'
+        ? http.Response(jsonEncode({'results': [{'artistName': 'BAND', 'artworkUrl100': 'https://img.test/a/100x100bb.jpg'}]}), 200)
+        : req.url.path == '/a/600x600bb.jpg'
+            ? http.Response.bytes([5], 200)
+            : http.Response('', 404));
+    expect(await findArtwork('Band', '', 'Song', client: itunes), [5]);
   });
 }
