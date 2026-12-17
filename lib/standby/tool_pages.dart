@@ -11,6 +11,7 @@ import '../services/timers.dart';
 import '../settings/settings.dart';
 import '../ui/effects.dart';
 import '../ui/photos.dart';
+import '../ui/expressive.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import '../widgets/clocks.dart';
@@ -97,7 +98,7 @@ class _HeroLayout extends StatelessWidget {
             return Row(children: [
               Expanded(flex: 5, child: Center(child: hero)),
               const SizedBox(width: 24),
-              Expanded(flex: 4, child: Center(child: side)),
+              Expanded(flex: 4, child: Center(child: _grow(side))),
             ]);
           }
           // The side gets 4/9 of the height, or more when its content needs it.
@@ -107,7 +108,7 @@ class _HeroLayout extends StatelessWidget {
               const SizedBox(height: 16),
               ConstrainedBox(
                 constraints: BoxConstraints(minHeight: (box.maxHeight - 16) * 4 / 9),
-                child: Center(child: side),
+                child: Center(child: _grow(side)),
               ),
             ]),
           );
@@ -116,6 +117,12 @@ class _HeroLayout extends StatelessWidget {
     );
   }
 }
+
+/// Scales small controls up to fill their half, within reason.
+Widget _grow(Widget side) => ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560, maxHeight: 440),
+      child: SizedBox.expand(child: FittedBox(child: side)),
+    );
 
 /// Circular progress ring with a centred label.
 class ProgressRing extends StatelessWidget {
@@ -132,54 +139,23 @@ class ProgressRing extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AspectRatio(
       aspectRatio: 1,
-      child: CustomPaint(
-        painter: _RingPainter(
-          progress: progress.clamp(0, 1),
-          color: color ?? (glass ? Colors.white : scheme.primary),
-          track: glass ? Colors.white.withValues(alpha: 0.12) : scheme.surfaceContainerHigh,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(36),
-          child: Center(child: FittedBox(child: child)),
-        ),
+      child: LayoutBuilder(
+        builder: (context, box) => Stack(fit: StackFit.expand, children: [
+          WavyProgress(
+            value: progress,
+            circular: true,
+            thickness: box.maxWidth * 0.035,
+            color: color ?? (glass ? Colors.white : scheme.primary),
+            trackColor: glass ? Colors.white.withValues(alpha: 0.12) : scheme.secondaryContainer,
+          ),
+          Padding(
+            padding: EdgeInsets.all(box.maxWidth * 0.14),
+            child: Center(child: FittedBox(child: child)),
+          ),
+        ]),
       ),
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter({required this.progress, required this.color, required this.track});
-
-  final double progress;
-  final Color color, track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = size.shortestSide * 0.045;
-    final rect = (Offset.zero & size).deflate(stroke);
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(rect, 0, math.pi * 2, false, p..color = track);
-    if (progress <= 0) return;
-    final sweep = math.pi * 2 * progress;
-    canvas.drawArc(rect, -math.pi / 2, sweep, false, p..color = color);
-    if (progress >= 1) return;
-    // Glowing head.
-    final a = -math.pi / 2 + sweep;
-    final head = rect.center + Offset(math.cos(a), math.sin(a)) * rect.width / 2;
-    canvas.drawCircle(
-      head,
-      stroke * 1.4,
-      Paint()
-        ..color = color.withValues(alpha: 0.5)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, stroke * 0.8),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.progress != progress || old.color != color || old.track != track;
 }
 
 TextStyle _bigTime(BuildContext context, {double size = 120}) => RestTheme.of(context).clockFont.copyWith(
@@ -540,7 +516,7 @@ class _NowPlayingDetails extends StatelessWidget {
               Text(np.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, height: 1.1)),
+                  style: displayFont(weight: 750, size: 40).copyWith(height: 1.1)),
               const SizedBox(height: 8),
               Text(
                 [np.artist, np.album].where((s) => s.isNotEmpty).join(' — '),
@@ -701,24 +677,17 @@ class _SeekBarState extends State<_SeekBar> {
       builder: (context) {
         final pos = _dragMs ?? np.positionAt(DateTime.now()).inMilliseconds.toDouble();
         return Column(children: [
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              year2023: false,
-              trackHeight: 8,
-              thumbSize: const WidgetStatePropertyAll(Size(6, 40)),
-              overlayShape: SliderComponentShape.noOverlay,
-            ),
-            child: Slider(
-              value: pos.clamp(0, total.toDouble()),
-              max: total.toDouble(),
-              onChanged: np.canSeek ? (v) => setState(() => _dragMs = v) : null,
-              onChangeEnd: np.canSeek
-                  ? (v) {
-                      widget.media.seek(Duration(milliseconds: v.round()));
-                      setState(() => _dragMs = null);
-                    }
-                  : null,
-            ),
+          _WavySeek(
+            value: pos.clamp(0, total.toDouble()) / total,
+            playing: np.playing && _dragMs == null,
+            color: glass ? Colors.white : null,
+            onChanged: np.canSeek ? (v) => setState(() => _dragMs = v * total) : null,
+            onChangeEnd: np.canSeek
+                ? (v) {
+                    widget.media.seek(Duration(milliseconds: (v * total).round()));
+                    setState(() => _dragMs = null);
+                  }
+                : null,
           ),
           const SizedBox(height: 14),
           Row(children: [
@@ -731,6 +700,59 @@ class _SeekBarState extends State<_SeekBar> {
         ]);
       },
     );
+  }
+}
+
+/// Material 3 Expressive wavy seek bar: the played part ripples while
+/// music plays, with a bar-shaped handle; drag or tap to seek.
+class _WavySeek extends StatelessWidget {
+  const _WavySeek({required this.value, required this.playing, this.color, this.onChanged, this.onChangeEnd});
+
+  final double value;
+  final bool playing;
+  final Color? color;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final glass = RestTheme.of(context).glass;
+    final motion = AppScope.of(context).settings.value.motion;
+    return LayoutBuilder(builder: (context, box) {
+      double at(Offset p) => (p.dx / box.maxWidth).clamp(0.0, 1.0);
+      final bar = SizedBox(
+        height: 44,
+        child: Stack(children: [
+          Positioned.fill(
+            child: WavyProgress(
+              value: value,
+              moving: playing && motion,
+              color: color,
+              trackColor: glass ? Colors.white.withValues(alpha: 0.15) : null,
+            ),
+          ),
+          if (onChanged != null)
+            Positioned(
+              left: (box.maxWidth - 6) * value,
+              top: 2,
+              bottom: 2,
+              child: Container(
+                width: 6,
+                decoration: ShapeDecoration(shape: const StadiumBorder(), color: color ?? scheme.primary),
+              ),
+            ),
+        ]),
+      );
+      if (onChanged == null) return bar;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragUpdate: (d) => onChanged!(at(d.localPosition)),
+        onHorizontalDragEnd: (_) => onChangeEnd!(value),
+        onTapUp: (d) => onChangeEnd!(at(d.localPosition)),
+        child: bar,
+      );
+    });
   }
 }
 

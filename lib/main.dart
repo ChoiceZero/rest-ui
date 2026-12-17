@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app.dart';
 import 'app_scope.dart';
@@ -13,6 +15,9 @@ import 'settings/settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Google Sans Flex'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   final settings = await SettingsController.load();
   final chime = Chime(settings);
   final photos = await UserPhotos.load();

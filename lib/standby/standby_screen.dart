@@ -500,19 +500,19 @@ class _Chrome extends StatelessWidget {
                                   duration: const Duration(milliseconds: 300),
                                   curve: Curves.easeOutCubic,
                                   margin: const EdgeInsets.symmetric(horizontal: 3),
-                                  padding: EdgeInsets.symmetric(horizontal: i == index ? 16 : 10, vertical: 9),
+                                  padding: EdgeInsets.symmetric(horizontal: i == index ? 20 : 12, vertical: 12),
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(30),
                                     color: i == index
-                                        ? (glass ? Colors.white.withValues(alpha: 0.22) : scheme.secondaryContainer)
+                                        ? (glass ? Colors.white.withValues(alpha: 0.22) : scheme.primary)
                                         : Colors.transparent,
                                   ),
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                                     Icon(
                                       _slotIcon(slots[i]),
-                                      size: 22,
+                                      size: 24,
                                       color: i == index
-                                          ? (glass ? Colors.white : scheme.onSecondaryContainer)
+                                          ? (glass ? Colors.white : scheme.onPrimary)
                                           : scheme.onSurfaceVariant,
                                     ),
                                     AnimatedSize(
@@ -525,7 +525,7 @@ class _Chrome extends StatelessWidget {
                                                 _slotLabel(slots[i]),
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.w700,
-                                                  color: glass ? Colors.white : scheme.onSecondaryContainer,
+                                                  color: glass ? Colors.white : scheme.onPrimary,
                                                 ),
                                               ),
                                             )
@@ -556,7 +556,7 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const padding = EdgeInsets.all(6);
+    const padding = EdgeInsets.all(8);
     if (glass) return Glass(radius: 40, blur: 16, child: Padding(padding: padding, child: child));
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,

@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../app_scope.dart';
 import '../services/weather.dart';
 import '../settings/settings.dart';
+import '../ui/expressive.dart';
+import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import '../widgets/clock_faces.dart';
 import '../widgets/clocks.dart';
@@ -62,8 +64,8 @@ class CalendarPage extends StatelessWidget {
                       child: Row(
                         children: [
                           SizedBox(width: 340, child: today),
-                          const SizedBox(width: 56),
-                          Expanded(child: month),
+                          const SizedBox(width: 20),
+                          Expanded(child: RestPanel(radius: 40, padding: const EdgeInsets.all(20), child: month)),
                         ],
                       ),
                     )
@@ -72,8 +74,8 @@ class CalendarPage extends StatelessWidget {
                       child: Column(
                         children: [
                           SizedBox(width: double.infinity, child: today),
-                          const SizedBox(height: 32),
-                          Expanded(child: month),
+                          const SizedBox(height: 20),
+                          Expanded(child: RestPanel(radius: 40, padding: const EdgeInsets.all(16), child: month)),
                         ],
                       ),
                     );
@@ -96,6 +98,7 @@ class _Today extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final glass = RestTheme.of(context).glass;
     // Unbounded width inside, so long month names shrink instead of wrapping.
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -105,12 +108,23 @@ class _Today extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CardLabel(DateFormat('EEEE').format(now), color: _calendarAccent(context)),
-          Text(
-            '${now.day}',
-            style: RestTheme.of(context).clockFont.copyWith(fontSize: 190, height: 1.05, color: scheme.onSurface),
+          const SizedBox(height: 12),
+          ShapeBadge(
+            shape: const WavyShape.cookie(),
+            size: 240,
+            color: glass ? Colors.white.withValues(alpha: 0.9) : scheme.primaryContainer,
+            child: Text(
+              '${now.day}',
+              style: displayFont(
+                weight: 800,
+                size: 130,
+                color: glass ? Colors.black : scheme.onPrimaryContainer,
+              ).copyWith(height: 1),
+            ),
           ),
-          Text(DateFormat('MMMM y').format(now), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 16),
+          Text(DateFormat('MMMM y').format(now), style: displayFont(weight: 700, size: 36, color: scheme.onSurface)),
+          const SizedBox(height: 4),
           Text('Week ${isoWeek(now)}', style: TextStyle(fontSize: 20, color: scheme.onSurfaceVariant)),
         ],
       ),
@@ -155,7 +169,7 @@ class _MonthGrid extends StatelessWidget {
             width: 52,
             height: 52,
             alignment: Alignment.center,
-            decoration: isToday ? BoxDecoration(color: accent, shape: BoxShape.circle) : null,
+            decoration: isToday ? ShapeDecoration(color: accent, shape: const WavyShape.sunny()) : null,
             child: Text(
               '${d.day}',
               style: TextStyle(
@@ -201,7 +215,8 @@ class _MonthGrid extends StatelessWidget {
   }
 }
 
-/// The simple info view: plain text, few lit pixels.
+/// StandBy-style duo: a big clock card next to weather and music (or
+/// today's date) cards. Stacked in portrait.
 class InfoPage extends StatelessWidget {
   const InfoPage({super.key, required this.settings});
 
@@ -210,102 +225,244 @@ class InfoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    final rest = RestTheme.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final dimText = TextStyle(fontSize: 26, color: scheme.onSurfaceVariant, height: 1.4);
-
-    final lines = <Widget>[
-      ListenableBuilder(
-        listenable: scope.weather,
-        builder: (context, _) {
-          final r = scope.weather.report;
-          if (r == null) return const SizedBox.shrink();
-          final unit = scope.settings.value.tempUnit;
-          String deg(double c) => '${unit.of(c).round()}°';
-          return _InfoLine(
-            icon: r.sky.icon(day: r.isDay),
-            text: '${deg(r.temperature)}${unit.letter} ${r.sky.label} · H ${deg(r.high)} L ${deg(r.low)} · ${r.placeName}',
-            style: dimText,
-          );
-        },
-      ),
-      if (_isAndroidApp)
-        ListenableBuilder(
-          listenable: scope.battery,
-          builder: (context, _) {
-            final b = scope.battery;
-            if (b.level == null) return const SizedBox.shrink();
-            return _InfoLine(
-              icon: b.charging ? Icons.battery_charging_full_rounded : Icons.battery_std_rounded,
-              text: '${b.level}%${b.charging ? ' · Charging' : ''}',
-              style: dimText,
-            );
-          },
-        ),
-      if (scope.media.supported) const Padding(padding: EdgeInsets.only(top: 14), child: MiniPlayer()),
-      if (kIsWeb)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: TextButton.icon(
-            onPressed: openRepo,
-            icon: const Icon(Icons.android_rounded),
-            label: const Text('Get the Android app'),
-            style: TextButton.styleFrom(
-              foregroundColor: rest.glass ? Colors.white : scheme.primary,
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-    ];
-
+    const gap = 16.0;
+    final clock = _ClockCard(settings: settings);
+    final side = ListenableBuilder(
+      listenable: scope.media,
+      builder: (context, _) {
+        final media = scope.media;
+        if (media.nowPlaying != null) return const _MusicCard();
+        // The mini player's prompts: grant access, or open files to play.
+        if (media.playsFiles || (media.needsAccessGrant && !media.hasAccess)) {
+          return const _DuoCard(alignment: Alignment.center, child: MiniPlayer());
+        }
+        return const _DateCard();
+      },
+    );
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 32),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: TickBuilder(
-              clock: scope.clock,
-              builder: (context, now) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    formatTime(now, use24h: settings.use24h),
-                    style: rest.clockFont.copyWith(fontSize: 150, height: 1, letterSpacing: -3),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 76),
+        child: OrientationBuilder(
+          builder: (context, o) => o == Orientation.landscape
+              ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(flex: 11, child: clock),
+                  const SizedBox(width: gap),
+                  Expanded(
+                    flex: 8,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const Expanded(child: _WeatherCard()),
+                      const SizedBox(height: gap),
+                      Expanded(child: side),
+                    ]),
                   ),
-                  Text(formatDate(now),
-                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: scheme.onSurface)),
-                  const SizedBox(height: 16),
-                  ...lines,
-                ],
-              ),
-            ),
-          ),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(flex: 5, child: clock),
+                  const SizedBox(height: gap),
+                  const Expanded(flex: 3, child: _WeatherCard()),
+                  const SizedBox(height: gap),
+                  Expanded(flex: 3, child: side),
+                ]),
         ),
       ),
     );
   }
 }
 
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text, required this.style});
+/// A card of the duo layout; its content scales down to fit.
+class _DuoCard extends StatelessWidget {
+  const _DuoCard({required this.child, this.alignment = Alignment.centerLeft});
 
-  final IconData icon;
-  final String text;
-  final TextStyle style;
+  final Widget child;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => RestPanel(
+        radius: 40,
+        padding: const EdgeInsets.all(28),
+        child: SizedBox.expand(
+          child: FittedBox(alignment: alignment, child: child),
+        ),
+      );
+}
+
+class _ClockCard extends StatelessWidget {
+  const _ClockCard({required this.settings});
+
+  final Settings settings;
 
   @override
   Widget build(BuildContext context) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: (style.fontSize ?? 20) * 1.1, color: style.color),
-      const SizedBox(width: 12),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
-        child: Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+    final scope = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return _DuoCard(
+      alignment: Alignment.center,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DigitalClock(settings: settings),
+        if (_isAndroidApp)
+          ListenableBuilder(
+            listenable: scope.battery,
+            builder: (context, _) {
+              final b = scope.battery;
+              if (b.level == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(b.charging ? Icons.battery_charging_full_rounded : Icons.battery_std_rounded,
+                      size: 30, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Text('${b.level}%${b.charging ? ' · Charging' : ''}',
+                      style: TextStyle(fontSize: 26, color: scheme.onSurfaceVariant)),
+                ]),
+              );
+            },
+          ),
+        if (kIsWeb)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: TextButton.icon(
+              onPressed: openRepo,
+              icon: const Icon(Icons.android_rounded),
+              label: const Text('Get the Android app'),
+              style: TextButton.styleFrom(textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _WeatherCard extends StatelessWidget {
+  const _WeatherCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final glass = RestTheme.of(context).glass;
+    return ListenableBuilder(
+      listenable: scope.weather,
+      builder: (context, _) {
+        final r = scope.weather.report;
+        if (r == null) {
+          return _DuoCard(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.cloud_off_rounded, size: 40, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 14),
+              Text('No weather yet', style: TextStyle(fontSize: 26, color: scheme.onSurfaceVariant)),
+            ]),
+          );
+        }
+        final unit = scope.settings.value.tempUnit;
+        String deg(double c) => '${unit.of(c).round()}°';
+        return _DuoCard(
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ShapeBadge(
+              shape: const WavyShape.clover(),
+              size: 132,
+              color: glass ? Colors.white.withValues(alpha: 0.16) : scheme.tertiaryContainer,
+              child: Icon(r.sky.icon(day: r.isDay), size: 64, color: glass ? Colors.white : scheme.onTertiaryContainer),
+            ),
+            const SizedBox(width: 28),
+            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              CardLabel(r.placeName, icon: Icons.near_me_rounded, color: glass ? Colors.white70 : scheme.primary),
+              Text(deg(r.temperature),
+                  style: RestTheme.of(context).clockFont.copyWith(fontSize: 96, height: 1.05, color: scheme.onSurface)),
+              Text('${r.sky.label} · H ${deg(r.high)} L ${deg(r.low)}',
+                  style: TextStyle(fontSize: 22, color: scheme.onSurfaceVariant)),
+            ]),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// Today's date, when there's no music to show.
+class _DateCard extends StatelessWidget {
+  const _DateCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final glass = RestTheme.of(context).glass;
+    return TickBuilder(
+      clock: scope.clock,
+      builder: (context, now) => _DuoCard(
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          ShapeBadge(
+            shape: const WavyShape.cookie(),
+            size: 132,
+            color: glass ? Colors.white.withValues(alpha: 0.9) : scheme.primary,
+            child: Text('${now.day}',
+                style: displayFont(weight: 800, size: 60, color: glass ? Colors.black : scheme.onPrimary)),
+          ),
+          const SizedBox(width: 28),
+          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            CardLabel(DateFormat('EEEE').format(now), color: _calendarAccent(context)),
+            Text(DateFormat('MMMM').format(now), style: displayFont(weight: 700, size: 56, color: scheme.onSurface)),
+            Text('Week ${isoWeek(now)}', style: TextStyle(fontSize: 22, color: scheme.onSurfaceVariant)),
+          ]),
+        ]),
       ),
-    ]);
+    );
+  }
+}
+
+/// What's playing, with art, progress and controls.
+class _MusicCard extends StatelessWidget {
+  const _MusicCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final media = AppScope.of(context).media;
+    final np = media.nowPlaying!;
+    final scheme = Theme.of(context).colorScheme;
+    final subtitle = [np.artist, np.album].where((s) => s.isNotEmpty).join(' — ');
+    return _DuoCard(
+      child: SizedBox(
+        width: 560,
+        child: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: SizedBox.square(
+              dimension: 132,
+              child: np.art == null
+                  ? ColoredBox(
+                      color: scheme.secondaryContainer,
+                      child: Icon(Icons.music_note_rounded, size: 56, color: scheme.onSecondaryContainer),
+                    )
+                  : Image.memory(np.art!, fit: BoxFit.cover, gaplessPlayback: true),
+            ),
+          ),
+          const SizedBox(width: 24),
+          Expanded(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(np.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: displayFont(weight: 700, size: 30, color: scheme.onSurface)),
+              Text(subtitle.isEmpty ? np.appName : subtitle,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 19, color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 10),
+              Row(children: [
+                RestIconButton(icon: Icons.skip_previous_rounded, size: 52, onPressed: media.previous, tooltip: 'Previous'),
+                const SizedBox(width: 10),
+                RestIconButton(
+                  icon: np.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  size: 64,
+                  emphasized: true,
+                  onPressed: media.toggle,
+                  tooltip: np.playing ? 'Pause' : 'Play',
+                ),
+                const SizedBox(width: 10),
+                RestIconButton(icon: Icons.skip_next_rounded, size: 52, onPressed: media.next, tooltip: 'Next'),
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 }

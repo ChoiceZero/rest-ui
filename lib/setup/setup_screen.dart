@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../services/weather.dart';
 import '../settings/controls.dart';
 import '../settings/settings.dart';
+import '../ui/expressive.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import '../widgets/clocks.dart';
@@ -57,7 +58,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(end: (_step + 1) / _steps),
                     duration: const Duration(milliseconds: 400),
-                    builder: (context, v, _) => LinearProgressIndicator(value: v, minHeight: 6),
+                    builder: (context, v, _) => WavyProgress(value: v, thickness: 6),
                   ),
                 ),
               ),

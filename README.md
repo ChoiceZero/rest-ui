@@ -21,8 +21,11 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 
 | Material | Liquid glass |
 |---|---|
-| ![Now playing page, Material style](docs/screenshots/now-playing-material.png) | ![Calendar page, Liquid glass style](docs/screenshots/calendar-glass.png) |
-| ![Info page with the mini player, Material style](docs/screenshots/info.png) | ![Full-screen analog clock, Liquid glass style](docs/screenshots/clock-glass.png) |
+| ![Info page: clock, weather and music cards side by side, Material style](docs/screenshots/info.png) | ![Calendar page, Liquid glass style](docs/screenshots/calendar-glass.png) |
+| ![Now playing page with the wavy seek bar, Material style](docs/screenshots/now-playing-material.png) | ![Weather page with the next hours as pills, Liquid glass style](docs/screenshots/weather-glass.png) |
+
+The Material style follows Material 3 Expressive: rounded, heavy Google Sans
+Flex for the big type, scalloped and clover shapes, and wavy progress.
 
 ## Features
 
@@ -70,11 +73,13 @@ Tap anywhere to show the settings button.
   - **Code rain**: falling glyphs with the time outlined in a corner.
   - **Gauge**: the battery in big thin type over a bar, with the time below.
     Away from Android it shows how much of the day has gone.
-- **Info**: the simple text-only view with weather, battery and a mini
-  player (the web build opens here first, without the player).
-- **Calendar**: today in big type next to the month, with the week number.
+- **Info**: StandBy-style cards side by side: a big clock with the date
+  and battery, the weather, and what's playing (or today's date when
+  nothing is). Stacked in portrait. The web build opens here first.
+- **Calendar**: today in a big scalloped badge next to the month, with the
+  week number.
 - **Weather**: the temperature and sky now in big type, today's high, low
-  and feels-like, and the next six hours.
+  and feels-like, and the next six hours as tall pills.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for
   whatever is playing on the device, in any app:
   - **Android**: through notification access in the `android-media-access`
