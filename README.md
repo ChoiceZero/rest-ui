@@ -31,14 +31,14 @@ Flex for the big type, scalloped and clover shapes, and wavy progress.
 
 | | Android | Windows & Linux | macOS | Web |
 |---|---|---|---|---|
-| Clock (six faces) | ✓ | ✓ | ✓ | ✓ |
+| Clock (ten faces) | ✓ | ✓ | ✓ | ✓ |
 | Weather (Open-Meteo, no API key) | ✓ | ✓ | ✓ | ✓ |
 | Control what the device is playing | ✓* | ✓ | — | — |
 | Play and control music files from the device | — | — | ✓ | — |
 | Calendar | ✓ | ✓ | ✓ | ✓ |
 | Favorite links | ✓ | ✓ | ✓ | ✓ |
 | Battery | ✓ | — | — | — |
-| Timer, stopwatch, Pomodoro | ✓ | ✓ | ✓ | ✓ |
+| Timer, stopwatch, Pomodoro, breathing | ✓ | ✓ | ✓ | ✓ |
 | Landscape photos | ✓ | ✓ | ✓ | ✓ |
 | Link to this repo | — | — | — | ✓ |
 
@@ -63,13 +63,18 @@ scanning first.
 Swipe horizontally between pages, and swipe vertically inside a stack.
 Tap anywhere to show the settings button.
 
-- **Clock**: one full-screen clock in six faces. Swipe up and down between
+- **Clock**: one full-screen clock in ten faces. Swipe up and down between
   them, or use the arrows beside the dots on the right; the last one stays.
   You can also pick one in Settings → Clock.
-  - **Digital** and **Analog**.
+  - **Digital**: two-tone rounded digits with the date in a pill.
   - **Bold**: heavy, narrow digits in the accent colour, with the day, the
     weather and when a running timer will ring beside them.
   - **Layered**: huge rounded digits that overlap each other.
+  - **Flip**: hours and minutes on split-flap cards that flip over.
+  - **Blocks**: each digit on its own tall tile, in four colours.
+  - **Dots**: the time on an LED dot matrix.
+  - **Words**: the time written out, like "It's quarter past nine".
+  - **Colour block**: the whole screen in the accent colour, with huge digits.
   - **Code rain**: falling glyphs with the time outlined in a corner.
   - **Gauge**: the battery in big thin type over a bar, with the time below.
     Away from Android it shows how much of the day has gone.
@@ -90,8 +95,9 @@ Tap anywhere to show the settings button.
   - Not on the web.
 - **Links**: tiles for your favorite websites. Tap one to open it, tap
   **Add link** to add one, and long-press a tile to rename or remove it.
-- **Timers**: **Pomodoro** (configurable focus/break lengths), **Timer** and
-  **Stopwatch** (with laps) share one page of the bar. Swipe up and down
+- **Timers**: **Pomodoro** (configurable focus/break lengths), **Timer**,
+  **Stopwatch** (with laps) and **Breathe** (box breathing, four seconds in,
+  hold, out, hold, following a shape) share one page of the bar. Swipe up and down
   between them, or use the arrows above and below the dots on the right.
   They keep running while you're on other pages: a pill at the top shows
   what's active, and the timer comes forward when it rings.

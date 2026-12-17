@@ -12,6 +12,7 @@ import '../widgets/clock_faces.dart';
 import '../widgets/clocks.dart';
 import '../widgets/common.dart';
 import '../widgets/mini_player.dart';
+import '../widgets/more_faces.dart';
 
 bool get _isAndroidApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -29,6 +30,11 @@ class ClockPage extends StatelessWidget {
       ClockFace.digital => framed(Center(child: DigitalClock(settings: settings))),
       ClockFace.bold => BoldClock(settings: settings),
       ClockFace.layered => LayeredClock(settings: settings),
+      ClockFace.flip => FlipClock(settings: settings),
+      ClockFace.blocks => BlocksClock(settings: settings),
+      ClockFace.dots => DotsClock(settings: settings),
+      ClockFace.words => WordsClock(settings: settings),
+      ClockFace.colorBlock => ColorBlockClock(settings: settings),
       ClockFace.codeRain => CodeRainClock(settings: settings),
       ClockFace.gauge => GaugeClock(settings: settings),
     };

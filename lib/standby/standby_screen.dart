@@ -14,6 +14,7 @@ import '../settings/settings_screen.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import '../widgets/vertical_stack.dart';
+import 'breathe_page.dart';
 import 'links_page.dart';
 import 'pages.dart';
 import 'tool_pages.dart';
@@ -30,6 +31,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.timer => 'Timer',
         StandbyPage.stopwatch => 'Stopwatch',
         StandbyPage.pomodoro => 'Pomodoro',
+        StandbyPage.breathe => 'Breathe',
         StandbyPage.scenery => 'Scenery',
       };
 
@@ -43,6 +45,7 @@ extension StandbyPageX on StandbyPage {
         StandbyPage.timer => Icons.hourglass_bottom_rounded,
         StandbyPage.stopwatch => Icons.timer_outlined,
         StandbyPage.pomodoro => Icons.self_improvement_rounded,
+        StandbyPage.breathe => Icons.air_rounded,
         StandbyPage.scenery => Icons.landscape_rounded,
       };
 }
@@ -59,7 +62,7 @@ List<StandbyPage> orderedPages(Settings s, {required bool mediaSupported}) {
 }
 
 /// The tool pages, in the order they sit in their vertical stack.
-const toolStack = [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatch];
+const toolStack = [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatch, StandbyPage.breathe];
 
 /// Groups [pages] into the slots of the horizontal pager. The enabled tool
 /// pages share one slot, where the first of them would be, and are swiped
@@ -342,6 +345,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
         StandbyPage.timer => const TimerPage(),
         StandbyPage.stopwatch => const StopwatchPage(),
         StandbyPage.pomodoro => const PomodoroPage(),
+        StandbyPage.breathe => const BreathePage(),
         StandbyPage.scenery => SceneryPage(settings: s),
       };
 }

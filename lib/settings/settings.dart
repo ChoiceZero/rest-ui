@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum UiStyle { material, glass }
 
 /// Looks of the clock page, in the order they are swiped through.
-enum ClockFace { digital, bold, layered, codeRain, gauge }
+enum ClockFace { digital, bold, layered, flip, blocks, dots, words, colorBlock, codeRain, gauge }
 
 /// Where the accent colour comes from.
 enum ColorSource { accent, albumArt, photo }
@@ -21,7 +21,7 @@ enum BackgroundFx { off, dotWaves, dotRipples, dotTerrain, matrix, photo, albumA
 enum PageTransition { slide, fade, zoom, depth, cube, stack }
 
 /// Swipeable standby pages, in display order.
-enum StandbyPage { clock, info, calendar, weather, nowPlaying, links, timer, stopwatch, pomodoro, scenery }
+enum StandbyPage { clock, info, calendar, weather, nowPlaying, links, timer, stopwatch, pomodoro, breathe, scenery }
 
 /// Names used by earlier versions, mapped to their replacements.
 const _legacyFx = {'waves': 'dotWaves', 'particles': 'dotRipples', 'aurora': 'dotTerrain', 'scenery': 'photo'};
@@ -38,6 +38,10 @@ const accentSeeds = <int>[
   0xFFB3261E, // red
   0xFF8B5000, // amber
   0xFF006A6A, // teal
+  0xFF9C4146, // rose
+  0xFF4355B9, // indigo
+  0xFF4C6700, // lime
+  0xFF8E4E00, // orange
 ];
 
 /// A manually chosen weather location.

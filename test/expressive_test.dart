@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rest_ui/standby/breathe_page.dart';
 import 'package:rest_ui/ui/expressive.dart';
+import 'package:rest_ui/widgets/more_faces.dart';
 
 void main() {
   test('wavy shapes stay inside their box and dip by their depth', () {
@@ -27,5 +29,35 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     }
+  });
+
+  test('the word clock rounds to five minutes and rolls into the next hour', () {
+    String words(int h, int m) {
+      final (a, b, c) = timeInWords(DateTime(2026, 1, 1, h, m));
+      return '$a $b $c';
+    }
+
+    expect(words(9, 0), 'It’s nine o’clock');
+    expect(words(9, 2), 'It’s nine o’clock');
+    expect(words(9, 3), 'It’s five past nine');
+    expect(words(9, 15), 'It’s quarter past nine');
+    expect(words(9, 30), 'It’s half past nine');
+    expect(words(9, 35), 'It’s twenty-five to ten');
+    expect(words(9, 45), 'It’s quarter to ten');
+    expect(words(9, 58), 'It’s ten o’clock');
+    expect(words(23, 50), 'It’s ten to twelve');
+    expect(words(0, 10), 'It’s ten past twelve');
+  });
+
+  test('box breathing goes in, hold, out, hold, four seconds each', () {
+    expect(breathAt(0).$2, 'Breathe in');
+    expect(breathAt(0).$4, closeTo(0, 0.001));
+    expect(breathAt(4).$2, 'Hold');
+    expect(breathAt(4).$4, closeTo(1, 0.001));
+    expect(breathAt(10).$2, 'Breathe out');
+    expect(breathAt(10).$4, closeTo(0.5, 0.01));
+    expect(breathAt(13).$2, 'Hold');
+    expect(breathAt(16).$1, 0);
+    expect(breathAt(1.5).$3, 3);
   });
 }

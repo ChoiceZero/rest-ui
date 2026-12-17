@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
@@ -8,6 +7,7 @@ import '../app_scope.dart';
 import '../services/weather.dart';
 import '../settings/settings.dart';
 import '../ui/effects.dart';
+import '../ui/expressive.dart';
 import '../ui/theme.dart';
 import 'clocks.dart';
 import 'common.dart';
@@ -17,6 +17,11 @@ extension ClockFaceX on ClockFace {
     ClockFace.digital => 'Digital',
     ClockFace.bold => 'Bold',
     ClockFace.layered => 'Layered',
+    ClockFace.flip => 'Flip',
+    ClockFace.blocks => 'Blocks',
+    ClockFace.dots => 'Dots',
+    ClockFace.words => 'Words',
+    ClockFace.colorBlock => 'Colour block',
     ClockFace.codeRain => 'Code rain',
     ClockFace.gauge => 'Gauge',
   };
@@ -25,6 +30,11 @@ extension ClockFaceX on ClockFace {
     ClockFace.digital => Icons.schedule_rounded,
     ClockFace.bold => Icons.format_bold_rounded,
     ClockFace.layered => Icons.layers_rounded,
+    ClockFace.flip => Icons.flip_rounded,
+    ClockFace.blocks => Icons.grid_view_rounded,
+    ClockFace.dots => Icons.blur_on_rounded,
+    ClockFace.words => Icons.text_fields_rounded,
+    ClockFace.colorBlock => Icons.format_color_fill_rounded,
     ClockFace.codeRain => Icons.grain_rounded,
     ClockFace.gauge => Icons.percent_rounded,
   };
@@ -38,7 +48,7 @@ bool get _isAndroidApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.and
   return (parts[0], parts[1]);
 }
 
-/// Heavy rounded digits in the accent colour, squeezed narrow, with the day,
+/// Heavy rounded condensed digits in the accent colour, with the day,
 /// the weather and the running timer's end time in a column beside them.
 class BoldClock extends StatelessWidget {
   const BoldClock({super.key, required this.settings});
@@ -51,7 +61,8 @@ class BoldClock extends StatelessWidget {
     final glass = RestTheme.of(context).glass;
     final scheme = Theme.of(context).colorScheme;
     final accent = glass ? const Color(0xFFB7C5F8) : scheme.primary;
-    final digits = GoogleFonts.nunito(fontWeight: FontWeight.w800, color: accent, height: 1);
+    // Google Sans Flex's own narrow width: condensed, not stretched.
+    final digits = displayFont(weight: 900, width: 30, round: 100, color: accent).copyWith(height: 1);
 
     return SafeArea(
       child: Padding(
@@ -60,8 +71,7 @@ class BoldClock extends StatelessWidget {
           clock: scope.clock,
           builder: (context, now) {
             final (h, m) = _hhmm(now, settings);
-            Widget time(String text) =>
-                _Squeeze(factor: 0.72, child: Text(text, style: digits.copyWith(fontSize: 400, letterSpacing: 6)));
+            Widget time(String text) => Text(text, style: digits.copyWith(fontSize: 400, letterSpacing: -2));
             final side = _BoldSide(now: now, accent: accent);
             return OrientationBuilder(
               builder: (context, o) => o == Orientation.landscape
@@ -105,7 +115,7 @@ class _BoldSide extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final label = GoogleFonts.nunito(fontSize: 46, fontWeight: FontWeight.w800, height: 1);
+    final label = displayFont(weight: 800, size: 46).copyWith(height: 1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -180,84 +190,6 @@ class _BoldSide extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Lays its child out at full width, then squeezes it horizontally by
-/// [factor], so a rounded font reads as a condensed one.
-class _Squeeze extends SingleChildRenderObjectWidget {
-  const _Squeeze({required this.factor, super.child});
-
-  final double factor;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSqueeze(factor);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderSqueeze renderObject) => renderObject.factor = factor;
-}
-
-class _RenderSqueeze extends RenderProxyBox {
-  _RenderSqueeze(this._factor);
-
-  double _factor;
-  set factor(double v) {
-    if (v == _factor) return;
-    _factor = v;
-    markNeedsLayout();
-  }
-
-  @override
-  void performLayout() {
-    final c = constraints;
-    child!.layout(
-      BoxConstraints(
-        minWidth: c.minWidth / _factor,
-        maxWidth: c.maxWidth / _factor,
-        minHeight: c.minHeight,
-        maxHeight: c.maxHeight,
-      ),
-      parentUsesSize: true,
-    );
-    size = c.constrain(Size(child!.size.width * _factor, child!.size.height));
-  }
-
-  @override
-  double computeMinIntrinsicWidth(double height) => super.computeMinIntrinsicWidth(height) * _factor;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => super.computeMaxIntrinsicWidth(height) * _factor;
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final s = child!.getDryLayout(
-      BoxConstraints(
-        minWidth: constraints.minWidth / _factor,
-        maxWidth: constraints.maxWidth / _factor,
-        minHeight: constraints.minHeight,
-        maxHeight: constraints.maxHeight,
-      ),
-    );
-    return constraints.constrain(Size(s.width * _factor, s.height));
-  }
-
-  Matrix4 get _transform => Matrix4.diagonal3Values(_factor, 1, 1);
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    layer = context.pushTransform(
-      needsCompositing,
-      offset,
-      _transform,
-      super.paint,
-      oldLayer: layer as TransformLayer?,
-    );
-  }
-
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) => transform.multiply(_transform);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => false;
 }
 
 /// Huge heavy digits that overlap each other, each shaded top to bottom and

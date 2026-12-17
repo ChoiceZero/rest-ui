@@ -55,6 +55,7 @@ void main() {
       StandbyPage.weather,
       StandbyPage.nowPlaying,
       StandbyPage.links,
+      StandbyPage.breathe,
       StandbyPage.scenery,
     ]);
     expect(s.scenePhoto, isNull);
@@ -79,7 +80,7 @@ void main() {
   test('pages added since the settings were saved are switched on, once', () {
     // Saved before the weather page existed.
     final old = Settings.fromJson({'pages': ['clock', 'links'], 'links': []});
-    expect(old.pages, [StandbyPage.clock, StandbyPage.weather, StandbyPage.links]);
+    expect(old.pages, [StandbyPage.clock, StandbyPage.weather, StandbyPage.links, StandbyPage.breathe]);
     // Switched off since: it stays off.
     final restored = Settings.fromJson(const Settings(pages: [StandbyPage.clock]).toJson());
     expect(restored.pages, [StandbyPage.clock]);
