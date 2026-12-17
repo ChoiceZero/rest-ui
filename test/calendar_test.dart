@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rest_ui/services/calendar.dart';
 import 'package:rest_ui/settings/settings.dart';
 
@@ -105,6 +108,75 @@ void main() {
     expect(data.tasks.last.done, isTrue);
   });
 
+  test('times in a feed time zone follow its daylight saving', () {
+    final data = parseIcs(_ics([
+      ..._newYork,
+      'BEGIN:VEVENT',
+      'SUMMARY:NY standup',
+      'DTSTART;TZID=America/New_York:20260302T090000',
+      'DTEND;TZID=America/New_York:20260302T093000',
+      'RRULE:FREQ=WEEKLY',
+      'END:VEVENT',
+    ]));
+    final events = data.between(DateTime(2026, 2, 27), DateTime(2026, 3, 20));
+    // 9:00 in New York is 14:00 UTC before 8 March, 13:00 UTC after.
+    expect([for (final e in events) e.start], [
+      DateTime.utc(2026, 3, 2, 14).toLocal(),
+      DateTime.utc(2026, 3, 9, 13).toLocal(),
+      DateTime.utc(2026, 3, 16, 13).toLocal(),
+    ]);
+    expect(events.first.end.difference(events.first.start), const Duration(minutes: 30));
+  });
+
+  test('monthly and yearly rules by weekday position, month day and set position', () {
+    final from = DateTime(2026, 1, 1), to = DateTime(2026, 7, 1);
+    // The second Monday.
+    expect(_starts(['DTSTART:20260112T100000', 'RRULE:FREQ=MONTHLY;BYDAY=2MO;COUNT=3'], from, to),
+        [DateTime(2026, 1, 12, 10), DateTime(2026, 2, 9, 10), DateTime(2026, 3, 9, 10)]);
+    // The last Friday.
+    expect(_starts(['DTSTART:20260130T170000', 'RRULE:FREQ=MONTHLY;BYDAY=-1FR'], from, DateTime(2026, 4, 1)),
+        [DateTime(2026, 1, 30, 17), DateTime(2026, 2, 27, 17), DateTime(2026, 3, 27, 17)]);
+    // The last day of the month.
+    expect(_starts(['DTSTART;VALUE=DATE:20260131', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1'], from, DateTime(2026, 4, 1)),
+        [DateTime(2026, 1, 31), DateTime(2026, 2, 28), DateTime(2026, 3, 31)]);
+    // The last weekday of the month.
+    expect(
+        _starts(['DTSTART:20260130T090000', 'RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1'], from,
+            DateTime(2026, 6, 1)),
+        [DateTime(2026, 1, 30, 9), DateTime(2026, 2, 27, 9), DateTime(2026, 3, 31, 9), DateTime(2026, 4, 30, 9),
+          DateTime(2026, 5, 29, 9)]);
+    // Twice a year, and Thanksgiving.
+    expect(_starts(['DTSTART;VALUE=DATE:20260115', 'RRULE:FREQ=YEARLY;BYMONTH=1,6'], from, DateTime(2027, 1, 1)),
+        [DateTime(2026, 1, 15), DateTime(2026, 6, 15)]);
+    expect(_starts(['DTSTART;VALUE=DATE:20261126', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=4TH'], DateTime(2027, 1, 1),
+        DateTime(2028, 1, 1)), [DateTime(2027, 11, 25)]);
+  });
+
+  test('in a browser, links the server refuses go through the proxy', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final settings = await SettingsController.load();
+    const feed = 'https://calendar.example.com/basic.ics';
+    settings.update((s) => s.copyWith(calendarFeeds: [feed]));
+    final asked = <Uri>[];
+    final client = MockClient((req) async {
+      asked.add(req.url);
+      // What a CORS refusal looks like to the app.
+      if (req.url.host == 'calendar.example.com') throw http.ClientException('XMLHttpRequest error');
+      return http.Response(_ics(['BEGIN:VEVENT', 'SUMMARY:Via proxy', 'DTSTART:20261217T100000', 'END:VEVENT']), 200);
+    });
+    final calendar = CalendarService(settings, client: client, web: true);
+    await calendar.refresh();
+    expect(calendar.errors[feed], contains('calendar proxy'));
+
+    settings.update((s) => s.copyWith(calendarProxy: () => 'https://proxy.example.dev/'));
+    await calendar.refresh();
+    expect(calendar.errors, isEmpty);
+    expect(calendar.counts[feed], 1);
+    expect(asked.last, Uri.parse('https://proxy.example.dev/?url=${Uri.encodeQueryComponent(feed)}'));
+    calendar.dispose();
+  });
+
   test('calendar links: webcal becomes https, junk is refused', () {
     expect(normalizeFeedUrl('webcal://p01.icloud.com/x.ics'), 'https://p01.icloud.com/x.ics');
     expect(normalizeFeedUrl('https://calendar.google.com/a/basic.ics'), 'https://calendar.google.com/a/basic.ics');
@@ -122,3 +194,24 @@ void main() {
     expect(Settings.fromJson({'tasks': ['junk', {'title': 'Ok'}]}).tasks, const [TaskItem(title: 'Ok')]);
   });
 }
+
+const _newYork = [
+  'BEGIN:VTIMEZONE',
+  'TZID:America/New_York',
+  'BEGIN:DAYLIGHT',
+  'TZOFFSETFROM:-0500',
+  'TZOFFSETTO:-0400',
+  'DTSTART:19700308T020000',
+  'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU',
+  'END:DAYLIGHT',
+  'BEGIN:STANDARD',
+  'TZOFFSETFROM:-0400',
+  'TZOFFSETTO:-0500',
+  'DTSTART:19701101T020000',
+  'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
+  'END:STANDARD',
+  'END:VTIMEZONE',
+];
+
+List<DateTime> _starts(List<String> event, DateTime from, DateTime to) =>
+    [for (final e in parseIcs(_ics(['BEGIN:VEVENT', ...event, 'END:VEVENT'])).between(from, to)) e.start];

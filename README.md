@@ -44,14 +44,19 @@ Flex for the big type, scalloped and clover shapes, and wavy progress.
 | Landscape photos | ✓ | ✓ | ✓ | ✓ |
 | Link to this repo | — | — | — | ✓ |
 
-† In a browser, only calendar links whose server allows it (CORS) can be
-read. Many providers' links don't allow it.
+† Browsers can't read most calendar links directly (the servers send no
+CORS headers). Run the small proxy in
+[`tool/calendar-proxy`](tool/calendar-proxy/README.md), free on Cloudflare
+Workers, and paste its address in Settings → Calendar & tasks → Calendar
+proxy. Your links pass through it, so use your own.
 
 Calendar links are the iCal (.ics) address every calendar shares: in Google
 Calendar it's Settings → your calendar → *Secret address in iCal format*;
-iCloud and Outlook offer a "publish" or "share" link. Events repeat by the
-usual daily, weekly (on chosen days), monthly and yearly rules. Times with a
-time zone are read in the device's own zone.
+iCloud and Outlook offer a "publish" or "share" link. Repeats follow the
+usual rules: daily, weekly on chosen days, monthly or yearly by date or by
+weekday ("the second Monday", "the last Friday"), with skipped and moved
+dates. Events set in another time zone show at your local time, daylight
+saving included.
 
 macOS gives apps no way to see or control other apps' playback, so there Now
 playing plays audio files you open from the device instead. Browsers can't
