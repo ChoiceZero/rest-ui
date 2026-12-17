@@ -32,6 +32,11 @@ Future<Object?> _json(http.Client c, Uri uri) async {
   return res.statusCode == 200 ? jsonDecode(res.body) : null;
 }
 
+/// Whether a search hit is by [artist], so a cover or tribute album that
+/// only mentions the name doesn't win.
+bool _by(Object? name, String artist) =>
+    name is String && name.toLowerCase().contains(artist.toLowerCase().split(RegExp(r'[,&]| feat')).first.trim());
+
 Future<String?> _itunes(http.Client c, String artist, String album, String title) async {
   final byAlbum = album.isNotEmpty;
   final data = await _json(
@@ -39,12 +44,12 @@ Future<String?> _itunes(http.Client c, String artist, String album, String title
     Uri.https('itunes.apple.com', '/search', {
       'term': '$artist ${byAlbum ? album : title}',
       'entity': byAlbum ? 'album' : 'song',
-      'limit': '1',
+      'limit': '10',
     }),
   );
-  if (data is! Map || data['results'] is! List || (data['results'] as List).isEmpty) return null;
-  final url = ((data['results'] as List).first as Map)['artworkUrl100'] as String?;
-  return url?.replaceFirst('100x100bb', '600x600bb');
+  if (data is! Map || data['results'] is! List) return null;
+  final hit = (data['results'] as List).whereType<Map>().where((r) => _by(r['artistName'], artist)).firstOrNull;
+  return (hit?['artworkUrl100'] as String?)?.replaceFirst('100x100bb', '600x600bb');
 }
 
 Future<String?> _deezer(http.Client c, String artist, String album, String title) async {
@@ -54,10 +59,11 @@ Future<String?> _deezer(http.Client c, String artist, String album, String title
     Uri.https('api.deezer.com', byAlbum ? '/search/album' : '/search', {
       // Plain words: field queries (artist:"…") miss on accents and punctuation.
       'q': '$artist ${byAlbum ? album : title}',
-      'limit': '1',
+      'limit': '10',
     }),
   );
-  if (data is! Map || data['data'] is! List || (data['data'] as List).isEmpty) return null;
-  final hit = (data['data'] as List).first as Map;
+  if (data is! Map || data['data'] is! List) return null;
+  final hit = (data['data'] as List).whereType<Map>().where((r) => _by((r['artist'] as Map?)?['name'], artist)).firstOrNull;
+  if (hit == null) return null;
   return (byAlbum ? hit['cover_xl'] : (hit['album'] as Map?)?['cover_xl']) as String?;
 }

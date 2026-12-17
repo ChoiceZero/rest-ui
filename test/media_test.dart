@@ -190,16 +190,23 @@ void main() {
           return http.Response('rate limited', 403);
         case 'api.deezer.com':
           expect(req.url.queryParameters['q'], 'Band Record');
-          return http.Response(jsonEncode({'data': [{'cover_xl': 'https://img.test/cover.jpg'}]}), 200);
+          return http.Response(
+              jsonEncode({
+                'data': [
+                  {'artist': {'name': 'Lullaby Band'}, 'cover_xl': 'https://img.test/wrong.jpg'},
+                  {'artist': {'name': 'Band'}, 'cover_xl': 'https://img.test/cover.jpg'},
+                ]
+              }),
+              200);
         default:
-          return http.Response.bytes([7, 7, 7], 200);
+          return req.url.path == '/cover.jpg' ? http.Response.bytes([7, 7, 7], 200) : http.Response('', 404);
       }
     });
     expect(await findArtwork('Band', 'Record', 'Song', client: client), [7, 7, 7]);
     expect(hits, ['itunes.apple.com', 'api.deezer.com', 'img.test']);
 
     final itunes = MockClient((req) async => req.url.host == 'itunes.apple.com'
-        ? http.Response(jsonEncode({'results': [{'artworkUrl100': 'https://img.test/a/100x100bb.jpg'}]}), 200)
+        ? http.Response(jsonEncode({'results': [{'artistName': 'BAND', 'artworkUrl100': 'https://img.test/a/100x100bb.jpg'}]}), 200)
         : req.url.path == '/a/600x600bb.jpg'
             ? http.Response.bytes([5], 200)
             : http.Response('', 404));
