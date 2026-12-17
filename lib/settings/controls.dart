@@ -8,6 +8,7 @@ import '../services/weather.dart';
 import '../standby/standby_screen.dart';
 import '../standby/tool_pages.dart';
 import '../ui/effects.dart';
+import '../ui/expressive.dart';
 import '../ui/photos.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
@@ -15,33 +16,102 @@ import 'settings.dart';
 
 /// Building blocks shared by the setup flow and the settings screen.
 
+/// The backdrop of Settings and About: a tonal surface in Material, as
+/// Android's own settings use, and the drifting glass backdrop in glass.
+class SettingsBackdrop extends StatelessWidget {
+  const SettingsBackdrop({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RestTheme.of(context).glass
+      ? RestBackground(child: child)
+      : ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerLowest, child: child);
+}
+
+/// The pinned title bar's colour: it tints once rows scroll under it.
+Color settingsBarColor(BuildContext context) {
+  if (RestTheme.of(context).glass) return Colors.black.withValues(alpha: 0.9);
+  final scheme = Theme.of(context).colorScheme;
+  return WidgetStateColor.resolveWith(
+      (s) => s.contains(WidgetState.scrolledUnder) ? scheme.surfaceContainer : scheme.surfaceContainerLowest);
+}
+
+/// A row's icon, on a tonal circle in Material as Android's settings draw
+/// it, and bare in glass.
+class TileIcon extends StatelessWidget {
+  const TileIcon(this.icon, {super.key});
+
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    if (RestTheme.of(context).glass) return Icon(icon);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: scheme.secondaryContainer, shape: BoxShape.circle),
+      child: Icon(icon, size: 22, color: scheme.onSecondaryContainer),
+    );
+  }
+}
+
+/// A titled group of rows. In Material each row is its own card, rounder at
+/// the group's ends, as in Material 3 Expressive lists; glass keeps one pane.
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({super.key, required this.title, required this.children});
+  const SettingsSection({super.key, required this.title, required this.children, this.icon});
 
   final String title;
+  final IconData? icon;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text(
-            title,
-            style: TextStyle(
-              color: RestTheme.of(context).glass ? Colors.white70 : Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
+    final glass = RestTheme.of(context).glass;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = glass ? Colors.white70 : scheme.primary;
+    Widget body;
+    if (glass) {
+      body = RestPanel(radius: 28, padding: const EdgeInsets.symmetric(vertical: 8), child: Column(children: children));
+    } else {
+      var color = scheme.surfaceContainer;
+      if (RestTheme.of(context).translucent) color = color.withValues(alpha: 0.78);
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < children.length; i++)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 3),
+            child: Material(
+              color: color,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(i == 0 ? 28 : 8),
+                bottom: Radius.circular(i == children.length - 1 ? 28 : 8),
+              ),
+              child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: children[i]),
             ),
           ),
+      ]);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 20, 10),
+          child: Row(children: [
+            if (icon != null) ...[
+              ShapeBadge(
+                shape: WavyShape.cookie(),
+                color: glass ? Colors.white.withValues(alpha: 0.16) : scheme.secondaryContainer,
+                size: 34,
+                child: Icon(icon, size: 18, color: glass ? Colors.white : scheme.onSecondaryContainer),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Flexible(child: Text(title, style: displayFont(weight: 700, size: 18, color: accent))),
+          ]),
         ),
-        RestPanel(
-          radius: 28,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(children: children),
-        ),
+        body,
       ]),
     );
   }
@@ -61,7 +131,7 @@ class ControlTile extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       final narrow = c.maxWidth < 520;
       final text = ListTile(
-        leading: icon == null ? null : Icon(icon),
+        leading: icon == null ? null : TileIcon(icon),
         title: Text(title),
         subtitle: subtitle == null ? null : Text(subtitle!),
         trailing: narrow ? null : control,
@@ -234,7 +304,7 @@ class AccentControls extends StatelessWidget {
       ),
       if (dynamicAvailable && s.colorSource == ColorSource.accent)
         SwitchListTile(
-          secondary: const Icon(Icons.wallpaper_rounded),
+          secondary: const TileIcon(Icons.wallpaper_rounded),
           title: const Text('Wallpaper colours'),
           subtitle: const Text('Match your Android theme'),
           value: s.useDynamicColor,
@@ -295,7 +365,7 @@ class BurnInControls extends StatelessWidget {
     final s = controller.value;
     return Column(children: [
       SwitchListTile(
-        secondary: const Icon(Icons.grid_on_rounded),
+        secondary: const TileIcon(Icons.grid_on_rounded),
         title: const Text('Pixel checker mask'),
         subtitle: const Text('Turns off every other pixel and swaps them over time'),
         value: s.checkerEnabled,
@@ -325,7 +395,7 @@ class BurnInControls extends StatelessWidget {
         ),
       ],
       SwitchListTile(
-        secondary: const Icon(Icons.open_with_rounded),
+        secondary: const TileIcon(Icons.open_with_rounded),
         title: const Text('Pixel shift'),
         subtitle: const Text('Slowly moves everything by a few pixels'),
         value: s.pixelShift,
@@ -405,7 +475,7 @@ class LocationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final place = controller.value.place;
     return ListTile(
-      leading: Icon(place == null ? Icons.my_location_rounded : Icons.place_rounded),
+      leading: TileIcon(place == null ? Icons.my_location_rounded : Icons.place_rounded),
       title: const Text('Weather location'),
       subtitle: Text(place?.name ?? 'Device location'),
       trailing: const Icon(Icons.chevron_right_rounded),
@@ -511,7 +581,7 @@ class _LocationPickerState extends State<_LocationPicker> {
           ),
           const SizedBox(height: 8),
           ListTile(
-            leading: const Icon(Icons.my_location_rounded),
+            leading: const TileIcon(Icons.my_location_rounded),
             title: const Text('Use device location'),
             subtitle: _message == null ? null : Text(_message!),
             onTap: _useDevice,
@@ -520,7 +590,7 @@ class _LocationPickerState extends State<_LocationPicker> {
           Flexible(
             child: ListView(shrinkWrap: true, children: [
               for (final p in _results)
-                ListTile(leading: const Icon(Icons.place_outlined), title: Text(p.name), onTap: () => _pick(p)),
+                ListTile(leading: const TileIcon(Icons.place_outlined), title: Text(p.name), onTap: () => _pick(p)),
             ]),
           ),
           const SizedBox(height: 16),
@@ -541,7 +611,7 @@ class MusicAccessTile extends StatelessWidget {
     if (!media.supported) return const SizedBox.shrink();
     if (media.controlsOnly) {
       return const ListTile(
-        leading: Icon(Icons.music_note_rounded),
+        leading: TileIcon(Icons.music_note_rounded),
         title: Text('Now playing'),
         subtitle: Text('Plays, pauses and skips whatever app is playing. Titles come from players '
             'that broadcast them (in Spotify, turn on Device broadcast status); artwork is found online.'),
@@ -550,7 +620,7 @@ class MusicAccessTile extends StatelessWidget {
     return ListenableBuilder(
       listenable: media,
       builder: (context, _) => ListTile(
-        leading: const Icon(Icons.music_note_rounded),
+        leading: const TileIcon(Icons.music_note_rounded),
         title: const Text('Now playing'),
         subtitle: Text(media.hasAccess
             ? 'Notification access granted'
@@ -595,7 +665,7 @@ class BackgroundControls extends StatelessWidget {
         ),
       if (s.backgroundFx == BackgroundFx.photo || controller.value.pages.contains(StandbyPage.scenery))
         ListTile(
-          leading: const Icon(Icons.photo_library_rounded),
+          leading: const TileIcon(Icons.photo_library_rounded),
           title: const Text('Landscape photo'),
           subtitle: Text(
             findPhoto(s.scenePhoto, AppScope.of(context).photos.photos)?.title ??
@@ -614,7 +684,7 @@ class BackgroundControls extends StatelessWidget {
         ),
       ),
       SwitchListTile(
-        secondary: const Icon(Icons.animation_rounded),
+        secondary: const TileIcon(Icons.animation_rounded),
         title: const Text('Motion effects'),
         subtitle: const Text('Rolling digits and photo drift'),
         value: s.motion,
@@ -639,7 +709,7 @@ class PagesControls extends StatelessWidget {
       for (final page in StandbyPage.values)
         if (page != StandbyPage.nowPlaying || media.supported)
         SwitchListTile(
-          secondary: Icon(page.icon),
+          secondary: TileIcon(page.icon),
           title: Text(page.label),
           subtitle: page == StandbyPage.nowPlaying && media.playsFiles
               ? const Text('Plays audio files from this device')
@@ -682,7 +752,7 @@ class TimerControls extends StatelessWidget {
 
     return Column(children: [
       SwitchListTile(
-        secondary: const Icon(Icons.notifications_active_rounded),
+        secondary: const TileIcon(Icons.notifications_active_rounded),
         title: const Text('Chime'),
         subtitle: const Text('Play a sound when a timer or Pomodoro phase ends'),
         value: s.sounds,
@@ -709,7 +779,7 @@ class TimerControls extends StatelessWidget {
         control: stepper(s.pomodoroRounds, '', 1, 12, (s, v) => s.copyWith(pomodoroRounds: v)),
       ),
       SwitchListTile(
-        secondary: const Icon(Icons.fast_forward_rounded),
+        secondary: const TileIcon(Icons.fast_forward_rounded),
         title: const Text('Auto-start next phase'),
         value: s.pomodoroAutoStart,
         onChanged: (v) => controller.update((s) => s.copyWith(pomodoroAutoStart: v)),

@@ -288,6 +288,7 @@ class _StandbyScreenState extends State<StandbyScreen> with WidgetsBindingObserv
                 visible: _chromeVisible,
                 slots: _slots,
                 index: _index,
+                current: _current,
                 onSelect: _goToSlot,
                 onSettings: _openSettings,
               ),
@@ -448,11 +449,14 @@ class _PageTransitionFx extends StatelessWidget {
   }
 }
 
+/// The floating toolbar: one pill per slot, the open one wide with its name,
+/// and Settings at its end.
 class _Chrome extends StatelessWidget {
   const _Chrome({
     required this.visible,
     required this.slots,
     required this.index,
+    required this.current,
     required this.onSelect,
     required this.onSettings,
   });
@@ -460,6 +464,9 @@ class _Chrome extends StatelessWidget {
   final bool visible;
   final List<List<StandbyPage>> slots;
   final int index;
+
+  /// The page on screen, so a stacked slot names the page it shows.
+  final StandbyPage? current;
   final ValueChanged<int> onSelect;
   final VoidCallback onSettings;
 
@@ -467,89 +474,159 @@ class _Chrome extends StatelessWidget {
   Widget build(BuildContext context) {
     final glass = RestTheme.of(context).glass;
     final scheme = Theme.of(context).colorScheme;
+    final onSelected = glass ? Colors.white : scheme.onPrimary;
+    Widget pill(int i) {
+      final selected = i == index;
+      final slot = slots[i];
+      final page = selected && current != null && slot.contains(current) ? current : null;
+      final label = page?.label ?? _slotLabel(slot);
+      return _Reveal(
+        selected: selected,
+        child: Tooltip(
+          message: _slotLabel(slot),
+          child: InkResponse(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelect(i);
+            },
+            radius: 28,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutBack,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              padding: EdgeInsets.symmetric(horizontal: selected ? 20 : 14, vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(selected ? 30 : 16),
+                color: selected ? (glass ? Colors.white.withValues(alpha: 0.22) : scheme.primary) : Colors.transparent,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(page?.icon ?? _slotIcon(slot), size: 24, color: selected ? onSelected : scheme.onSurfaceVariant),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    child: selected
+                        ? Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Text(
+                              label,
+                              style: TextStyle(fontWeight: FontWeight.w700, color: onSelected),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final settings = Tooltip(
+      message: 'Settings',
+      child: Material(
+        color: glass ? Colors.white.withValues(alpha: 0.12) : scheme.secondaryContainer,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onSettings,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Icon(Icons.tune_rounded, size: 24, color: glass ? Colors.white : scheme.onSecondaryContainer),
+          ),
+        ),
+      ),
+    );
+
     return IgnorePointer(
       ignoring: !visible,
       child: AnimatedOpacity(
         opacity: visible ? 1 : 0,
         duration: const Duration(milliseconds: 400),
         child: AnimatedSlide(
-          offset: visible ? Offset.zero : const Offset(0, 0.03),
+          offset: visible ? Offset.zero : const Offset(0, 0.06),
           duration: const Duration(milliseconds: 400),
           curve: Curves.easeOutCubic,
           child: SafeArea(
-            child: Stack(children: [
-              Positioned(
-                top: 12,
-                right: 12,
-                child: RestIconButton(icon: Icons.settings_rounded, onPressed: onSettings, tooltip: 'Settings'),
-              ),
-              if (slots.length > 1)
-                Positioned(
-                  bottom: 10,
-                  left: 12,
-                  right: 12,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: _Bar(
-                        glass: glass,
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          for (var i = 0; i < slots.length; i++)
-                            Tooltip(
-                              message: _slotLabel(slots[i]),
-                              child: InkResponse(
-                                onTap: () => onSelect(i),
-                                radius: 26,
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeOutCubic,
-                                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                                  padding: EdgeInsets.symmetric(horizontal: i == index ? 20 : 12, vertical: 12),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(30),
-                                    color: i == index
-                                        ? (glass ? Colors.white.withValues(alpha: 0.22) : scheme.primary)
-                                        : Colors.transparent,
-                                  ),
-                                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    Icon(
-                                      _slotIcon(slots[i]),
-                                      size: 24,
-                                      color: i == index
-                                          ? (glass ? Colors.white : scheme.onPrimary)
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                    AnimatedSize(
-                                      duration: const Duration(milliseconds: 300),
-                                      curve: Curves.easeOutCubic,
-                                      child: i == index
-                                          ? Padding(
-                                              padding: const EdgeInsets.only(left: 8),
-                                              child: Text(
-                                                _slotLabel(slots[i]),
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  color: glass ? Colors.white : scheme.onPrimary,
-                                                ),
-                                              ),
-                                            )
-                                          : const SizedBox.shrink(),
-                                    ),
-                                  ]),
-                                ),
-                              ),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: _Bar(
+                  glass: glass,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (slots.length > 1) ...[
+                        Flexible(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [for (var i = 0; i < slots.length; i++) pill(i)],
                             ),
-                        ]),
-                      ),
-                    ),
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 28,
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          color: glass ? Colors.white24 : scheme.outlineVariant,
+                        ),
+                      ],
+                      settings,
+                    ],
                   ),
                 ),
-            ]),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Scrolls the page bar so the open page's pill shows, on narrow screens
+/// where the bar does not fit.
+class _Reveal extends StatefulWidget {
+  const _Reveal({required this.selected, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selected) _reveal();
+  }
+
+  @override
+  void didUpdateWidget(_Reveal old) {
+    super.didUpdateWidget(old);
+    if (widget.selected && !old.selected) _reveal();
+  }
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) {
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Bar extends StatelessWidget {

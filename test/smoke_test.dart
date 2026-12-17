@@ -494,6 +494,7 @@ void main() {
       const Settings(setupDone: true, pageTransition: PageTransition.depth),
       sizes['portrait']!,
     );
+    await tester.ensureVisible(find.byTooltip('Links'));
     await tester.tap(find.byTooltip('Links'));
     await _settle(tester);
     // Fills the pager exactly; the pager itself may be nudged against burn-in.
@@ -808,12 +809,19 @@ void main() {
     await _settle(tester);
     await tester.scrollUntilVisible(find.text('Run setup again'), 400, scrollable: find.byType(Scrollable).first);
     await _settle(tester);
-    expect(find.text('About'), findsOneWidget);
     expect(find.text('Rest UI 9.8.7'), findsOneWidget);
-    expect(find.text('Source code'), findsOneWidget);
-    expect(find.text('github.com/ChoiceZero/rest-ui'), findsOneWidget);
-    expect(find.text('Website'), findsOneWidget);
-    expect(find.text('Latest release'), findsOneWidget);
+    await tester.tap(find.text('Rest UI 9.8.7'));
+    await _settle(tester);
+    expect(find.text('Version 9.8.7'), findsOneWidget);
+    for (final label in ['ChoiceZero', 'Source code', 'Website', 'Latest release', 'Buy me a coffee', 'Open-source licenses']) {
+      expect(find.text(label), findsWidgets);
+    }
+    expect(find.text('github.com/ChoiceZero/rest-ui'), findsWidgets);
+    await tester.ensureVisible(find.text('Privacy'));
+    await _settle(tester);
+    await tester.tap(find.text('Privacy'));
+    await _settle(tester);
+    expect(find.textContaining('Open-Meteo'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await teardown();
   });

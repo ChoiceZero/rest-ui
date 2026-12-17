@@ -90,7 +90,11 @@ ThemeData buildTheme({required ColorScheme scheme, required UiStyle style, bool 
             trackOutlineColor: WidgetStatePropertyAll(Colors.white.withValues(alpha: 0.25)),
             thumbColor: const WidgetStatePropertyAll(Colors.white),
           )
-        : null,
+        // Material 3 switches show a check when on.
+        : SwitchThemeData(
+            thumbIcon: WidgetStateProperty.resolveWith(
+                (s) => s.contains(WidgetState.selected) ? const Icon(Icons.check_rounded) : null),
+          ),
     segmentedButtonTheme: glass
         ? SegmentedButtonThemeData(
             style: ButtonStyle(
