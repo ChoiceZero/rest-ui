@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:flutter/scheduler.dart';
 
 import '../app_scope.dart';
@@ -883,7 +884,8 @@ class _EqPainter extends CustomPainter {
 
 // ------------------------------------------------------------------ Scenery
 
-/// A real landscape photo filling the screen, with the clock on top.
+/// A digital photo frame: the photo in a big rounded frame, slowly
+/// drifting, next to a clock card. Stacked in portrait.
 class SceneryPage extends StatelessWidget {
   const SceneryPage({super.key, required this.settings});
 
@@ -892,66 +894,92 @@ class SceneryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    const shadow = [Shadow(color: Colors.black54, blurRadius: 24)];
-    return Stack(fit: StackFit.expand, children: [
-      PhotoScene(photoId: settings.scenePhoto, motion: settings.motion),
-      // Darken the top so the clock stays readable on bright skies.
-      const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x99000000), Color(0x00000000), Color(0x00000000), Color(0x66000000)],
-            stops: [0, 0.45, 0.75, 1],
+    final scheme = Theme.of(context).colorScheme;
+    final glass = RestTheme.of(context).glass;
+    final photo = ClipRRect(
+      borderRadius: BorderRadius.circular(48),
+      child: Stack(fit: StackFit.expand, children: [
+        PhotoScene(photoId: settings.scenePhoto, motion: settings.motion),
+        Positioned(
+          top: 16,
+          right: 16,
+          child: RestIconButton(
+            icon: Icons.photo_library_rounded,
+            size: 52,
+            tooltip: 'Choose photo',
+            onPressed: () => showPhotoPicker(context, scope.settings),
           ),
         ),
-      ),
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(36, 28, 36, 64),
+        Positioned(
+          left: 16,
+          bottom: 16,
+          right: 16,
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: TickBuilder(
+              clock: scope.clock,
+              builder: (context, now) => DecoratedBox(
+                decoration: ShapeDecoration(shape: const StadiumBorder(), color: Colors.black.withValues(alpha: 0.45)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: PhotoCredit(photo: resolvePhoto(settings.scenePhoto, now, scope.photos.photos)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+    final clock = RestPanel(
+      radius: 48,
+      padding: const EdgeInsets.all(28),
+      child: SizedBox.expand(
+        child: FittedBox(
           child: TickBuilder(
             clock: scope.clock,
-            builder: (context, now) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  RollingText(
-                    formatTime(now, use24h: settings.use24h),
-                    animate: settings.motion,
-                    style: RestTheme.of(context).clockFont.copyWith(
-                          fontSize: 96,
-                          height: 1,
-                          color: Colors.white,
-                          shadows: shadow,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                  ),
-                  Text(formatDate(now),
-                      style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.w600, shadows: shadow)),
-                ]),
+            builder: (context, now) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ShapeBadge(
+                shape: const WavyShape.sunny(),
+                size: 72,
+                color: glass ? Colors.white.withValues(alpha: 0.16) : scheme.tertiaryContainer,
+                child: Icon(Icons.photo_rounded, size: 34, color: glass ? Colors.white : scheme.onTertiaryContainer),
               ),
-              const Spacer(),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                RestIconButton(
-                  icon: Icons.photo_library_rounded,
-                  size: 48,
-                  tooltip: 'Choose photo',
-                  onPressed: () => showPhotoPicker(context, scope.settings),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomRight,
-                    child: PhotoCredit(photo: resolvePhoto(settings.scenePhoto, now, scope.photos.photos)),
-                  ),
-                ),
-              ]),
+              const SizedBox(height: 18),
+              RollingText(
+                formatTime(now, use24h: settings.use24h),
+                animate: settings.motion,
+                style: RestTheme.of(context).clockFont.copyWith(
+                      fontSize: 120,
+                      height: 1,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+              ),
+              const SizedBox(height: 10),
+              Text(DateFormat('EEEE').format(now), style: displayFont(weight: 700, size: 34, color: scheme.onSurface)),
+              Text(DateFormat('d MMMM').format(now), style: TextStyle(fontSize: 24, color: scheme.onSurfaceVariant)),
             ]),
           ),
         ),
       ),
-    ]);
+    );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 76),
+        child: OrientationBuilder(
+          builder: (context, o) => o == Orientation.landscape
+              ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(flex: 2, child: photo),
+                  const SizedBox(width: 16),
+                  Expanded(child: clock),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(flex: 2, child: photo),
+                  const SizedBox(height: 16),
+                  Expanded(child: clock),
+                ]),
+        ),
+      ),
+    );
   }
 }
 

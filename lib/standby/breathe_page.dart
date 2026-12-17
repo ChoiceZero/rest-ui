@@ -68,7 +68,7 @@ class _BreathePageState extends State<BreathePage> with SingleTickerProviderStat
             final (phase, label, left, size) = running ? breathAt(t) : (0, 'Box breathing', 0, 0.35);
             final shape = WavyShape(lobes: 8, depth: 0.06 + 0.06 * size, rotation: t * 0.15);
             // Readable on the shape as its colour deepens.
-            final ink = glass ? Colors.white : Color.lerp(scheme.onPrimaryContainer, scheme.onPrimary, size)!;
+            final ink = glass ? Colors.white : size < 0.5 ? scheme.onPrimaryContainer : scheme.onPrimary;
             return Column(children: [
               Expanded(
                 child: LayoutBuilder(builder: (context, box) {
@@ -87,7 +87,9 @@ class _BreathePageState extends State<BreathePage> with SingleTickerProviderStat
                         size: full * (0.35 + 0.65 * size),
                         color: glass
                             ? Colors.white.withValues(alpha: 0.25)
-                            : Color.lerp(scheme.primaryContainer, scheme.primary, size)!,
+                            : size < 0.5
+                                ? scheme.primaryContainer
+                                : scheme.primary,
                         child: const SizedBox.shrink(),
                       ),
                       Column(mainAxisSize: MainAxisSize.min, children: [
