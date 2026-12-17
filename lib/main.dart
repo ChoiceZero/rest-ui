@@ -6,6 +6,7 @@ import 'app.dart';
 import 'app_scope.dart';
 import 'services/audio.dart';
 import 'services/battery.dart';
+import 'services/calendar.dart';
 import 'services/clock.dart';
 import 'services/media.dart';
 import 'services/timers.dart';
@@ -31,6 +32,7 @@ Future<void> main() async {
     stopwatch: StopwatchService(),
     pomodoro: PomodoroService(settings, chime),
     photos: photos,
+    calendar: CalendarService(settings),
     child: const RestApp(),
   ));
 }

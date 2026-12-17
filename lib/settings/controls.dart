@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../burnin/burn_in.dart';
+import '../services/calendar.dart';
 import '../services/weather.dart';
 import '../standby/standby_screen.dart';
 import '../standby/tool_pages.dart';
@@ -462,6 +463,113 @@ class _CheckerPreviewState extends State<CheckerPreview> {
       ),
     );
   }
+}
+
+// ------------------------------------------------------------------ Calendar
+
+/// Calendar links (.ics) whose events and to-dos show on the Calendar,
+/// Info and Tasks pages, with each link's sync state.
+class CalendarControls extends StatelessWidget {
+  const CalendarControls({super.key, required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final calendar = AppScope.of(context).calendar;
+    return ListenableBuilder(
+      listenable: calendar,
+      builder: (context, _) {
+        final feeds = controller.value.calendarFeeds;
+        return Column(children: [
+          for (final (i, url) in feeds.indexed)
+            ListTile(
+              leading: const TileIcon(Icons.event_rounded),
+              title: Text(Uri.parse(url).host, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                calendar.errors[url] ??
+                    (calendar.counts[url] == null ? 'Syncing…' : '${calendar.counts[url]} events · synced'),
+                style: calendar.errors.containsKey(url) ? TextStyle(color: Theme.of(context).colorScheme.error) : null,
+              ),
+              trailing: IconButton(
+                tooltip: 'Remove calendar',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => controller.update((s) => s.copyWith(calendarFeeds: [...s.calendarFeeds]..removeAt(i))),
+              ),
+            ),
+          ListTile(
+            leading: const TileIcon(Icons.add_rounded),
+            title: const Text('Add a calendar'),
+            subtitle: const Text('Paste its iCal (.ics) link: Google, Outlook, iCloud and others share one'),
+            onTap: () => showDialog<void>(context: context, builder: (_) => _FeedEditor(controller: controller)),
+          ),
+          if (feeds.isNotEmpty)
+            ListTile(
+              leading: const TileIcon(Icons.sync_rounded),
+              title: const Text('Sync now'),
+              subtitle: const Text('Calendars also sync every 15 minutes'),
+              onTap: calendar.syncing ? null : calendar.refresh,
+            ),
+        ]);
+      },
+    );
+  }
+}
+
+class _FeedEditor extends StatefulWidget {
+  const _FeedEditor({required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  State<_FeedEditor> createState() => _FeedEditorState();
+}
+
+class _FeedEditorState extends State<_FeedEditor> {
+  final _url = TextEditingController();
+  String? _error;
+
+  void _save() {
+    final url = normalizeFeedUrl(_url.text);
+    if (url == null) {
+      setState(() => _error = 'Paste a link that starts with https:// or webcal://');
+      return;
+    }
+    widget.controller.update((s) => s.copyWith(calendarFeeds: [...s.calendarFeeds.where((f) => f != url), url]));
+    Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Add a calendar'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text(
+              'In Google Calendar: Settings → your calendar → Secret address in iCal format. '
+              'The link is private: anyone who has it can read the calendar.',
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _url,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(labelText: 'Calendar link', hintText: 'https://…/basic.ics', errorText: _error),
+              onSubmitted: (_) => _save(),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: _save, child: const Text('Add')),
+        ],
+      );
 }
 
 // ------------------------------------------------------------------ Location

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
+import '../services/calendar.dart';
 import '../services/weather.dart';
 import '../settings/settings.dart';
 import '../ui/expressive.dart';
@@ -55,40 +56,140 @@ class CalendarPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
+    // With calendar links set, an agenda of the week joins the month.
+    final agenda = scope.settings.value.calendarFeeds.isNotEmpty;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(32, 24, 32, 64),
-        child: TickBuilder(
-          clock: scope.clock,
-          builder: (context, now) => OrientationBuilder(
-            builder: (context, o) {
-              final today = _Today(now: now);
-              final month = _MonthGrid(now: now);
-              return o == Orientation.landscape
-                  ? Scaled(
-                      size: const Size(960, 440),
-                      child: Row(
-                        children: [
-                          SizedBox(width: 340, child: today),
-                          const SizedBox(width: 20),
-                          Expanded(child: RestPanel(radius: 40, padding: const EdgeInsets.all(20), child: month)),
-                        ],
-                      ),
-                    )
-                  : Scaled(
-                      size: const Size(440, 780),
-                      child: Column(
-                        children: [
-                          SizedBox(width: double.infinity, child: today),
-                          const SizedBox(height: 20),
-                          Expanded(child: RestPanel(radius: 40, padding: const EdgeInsets.all(16), child: month)),
-                        ],
-                      ),
-                    );
-            },
+        child: ListenableBuilder(
+          listenable: scope.calendar,
+          builder: (context, _) => TickBuilder(
+            clock: scope.clock,
+            builder: (context, now) => OrientationBuilder(
+              builder: (context, o) {
+                final first = DateTime(now.year, now.month);
+                final busy = {
+                  for (final e in scope.calendar.data.between(first, DateTime(now.year, now.month + 1)))
+                    for (var d = DateTime(e.start.year, e.start.month, e.start.day);
+                        d.isBefore(e.end) || d == e.start;
+                        d = DateTime(d.year, d.month, d.day + 1))
+                      if (d.month == now.month) d.day,
+                };
+                final today = _Today(now: now);
+                final month = _MonthGrid(now: now, busy: busy);
+                final list = agenda ? _Agenda(now: now) : null;
+                return o == Orientation.landscape
+                    ? Scaled(
+                        size: Size(list == null ? 960 : 1240, 440),
+                        child: Row(
+                          children: [
+                            SizedBox(width: 340, child: today),
+                            const SizedBox(width: 20),
+                            Expanded(child: RestPanel(radius: 40, padding: const EdgeInsets.all(20), child: month)),
+                            if (list != null) ...[const SizedBox(width: 20), SizedBox(width: 340, child: list)],
+                          ],
+                        ),
+                      )
+                    : Scaled(
+                        size: Size(440, list == null ? 780 : 1080),
+                        child: Column(
+                          children: [
+                            SizedBox(width: double.infinity, child: today),
+                            const SizedBox(height: 20),
+                            Expanded(
+                              flex: 3,
+                              child: RestPanel(radius: 40, padding: const EdgeInsets.all(16), child: month),
+                            ),
+                            if (list != null) ...[const SizedBox(height: 20), Expanded(flex: 2, child: list)],
+                          ],
+                        ),
+                      );
+              },
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The week ahead from the calendar links: what's next, soonest first.
+class _Agenda extends StatelessWidget {
+  const _Agenda({required this.now});
+
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final calendar = AppScope.of(context).calendar;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = _calendarAccent(context);
+    final events = calendar.upcoming(now).take(5).toList();
+    final failed = calendar.errors.isNotEmpty && calendar.data.eventCount == 0;
+    String when(CalendarEvent e) {
+      final day = DateTime(e.start.year, e.start.month, e.start.day);
+      final diff = day.difference(DateTime(now.year, now.month, now.day)).inDays;
+      final label = diff <= 0 ? 'Today' : diff == 1 ? 'Tomorrow' : DateFormat('EEEE').format(e.start);
+      if (e.allDay) return '$label · All day';
+      final f = DateFormat(AppScope.of(context).settings.value.use24h ? 'HH:mm' : 'h:mm a');
+      return e.end == e.start ? '$label · ${f.format(e.start)}' : '$label · ${f.format(e.start)} – ${f.format(e.end)}';
+    }
+
+    return RestPanel(
+      radius: 40,
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        CardLabel('Up next', icon: Icons.event_rounded, color: accent),
+        const SizedBox(height: 12),
+        if (events.isEmpty)
+          Expanded(
+            child: Center(
+              child: Text(
+                failed
+                    ? 'Can’t reach your calendar'
+                    : calendar.syncing && calendar.syncedAt == null
+                    ? 'Syncing…'
+                    : 'Nothing planned this week',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, color: scheme.onSurfaceVariant),
+              ),
+            ),
+          )
+        else
+          Expanded(
+            // Shows as many as fit; the rest are cut off at the bottom.
+            child: ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              children: [
+                for (final e in events)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        width: 6,
+                        height: 46,
+                        margin: const EdgeInsets.only(right: 14, top: 2),
+                        decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3)),
+                      ),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(e.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+                          Text(when(e),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+              ],
+            ),
+          ),
+      ]),
     );
   }
 }
@@ -139,9 +240,12 @@ class _Today extends StatelessWidget {
 }
 
 class _MonthGrid extends StatelessWidget {
-  const _MonthGrid({required this.now});
+  const _MonthGrid({required this.now, this.busy = const {}});
 
   final DateTime now;
+
+  /// Days of this month with an event, marked with a dot.
+  final Set<int> busy;
 
   @override
   Widget build(BuildContext context) {
@@ -176,15 +280,24 @@ class _MonthGrid extends StatelessWidget {
             height: 52,
             alignment: Alignment.center,
             decoration: isToday ? ShapeDecoration(color: accent, shape: const WavyShape.sunny()) : null,
-            child: Text(
-              '${d.day}',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-                color: color,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(
+                '${d.day}',
+                style: TextStyle(
+                  fontSize: 24,
+                  height: 1.1,
+                  fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                  color: color,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-            ),
+              if (inMonth && busy.contains(d.day))
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: isToday ? color : accent),
+                ),
+            ]),
           ),
         ),
       );
@@ -385,6 +498,18 @@ class _WeatherCard extends StatelessWidget {
 }
 
 /// Today's date, when there's no music to show.
+/// Today's next timed event from the calendar links, as "10:00 Standup".
+String? _nextEvent(BuildContext context, DateTime now) {
+  final next = AppScope.of(context)
+      .calendar
+      .upcoming(now, days: 1)
+      .where((e) => !e.allDay && e.start.day == now.day && !e.start.isBefore(now))
+      .firstOrNull;
+  if (next == null) return null;
+  final f = DateFormat(AppScope.of(context).settings.value.use24h ? 'HH:mm' : 'h:mm a');
+  return '${f.format(next.start)} ${next.title}';
+}
+
 class _DateCard extends StatelessWidget {
   const _DateCard();
 
@@ -408,7 +533,8 @@ class _DateCard extends StatelessWidget {
           Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             CardLabel(DateFormat('EEEE').format(now), color: _calendarAccent(context)),
             Text(DateFormat('MMMM').format(now), style: displayFont(weight: 700, size: 56, color: scheme.onSurface)),
-            Text('Week ${isoWeek(now)}', style: TextStyle(fontSize: 22, color: scheme.onSurfaceVariant)),
+            Text(_nextEvent(context, now) ?? 'Week ${isoWeek(now)}',
+                style: TextStyle(fontSize: 22, color: scheme.onSurfaceVariant)),
           ]),
         ]),
       ),

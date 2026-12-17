@@ -6,11 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:rest_ui/app.dart';
 import 'package:rest_ui/app_scope.dart';
 import 'package:rest_ui/services/audio.dart';
 import 'package:rest_ui/services/battery.dart';
+import 'package:rest_ui/services/calendar.dart';
 import 'package:rest_ui/services/clock.dart';
 import 'package:rest_ui/services/local_player.dart';
 import 'package:rest_ui/services/media.dart';
@@ -37,6 +40,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
   MediaBackend? media,
   UserPhotos? photos,
   void Function(WeatherService weather)? setUpWeather,
+  http.Client? calendarClient,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final settings = await SettingsController.load();
@@ -52,6 +56,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
   final stopwatch = StopwatchService();
   final pomodoro = PomodoroService(settings, chime);
   photos ??= await UserPhotos.load(MemoryPhotoFiles());
+  final calendar = CalendarService(settings, client: calendarClient);
 
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -67,6 +72,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
     stopwatch: stopwatch,
     pomodoro: pomodoro,
     photos: photos,
+    calendar: calendar,
     child: const RestApp(),
   ));
   await _settle(tester);
@@ -75,7 +81,7 @@ Future<(SettingsController, Future<void> Function())> _boot(
     settings,
     () async {
       await tester.pumpWidget(const SizedBox());
-      for (final d in [clock, weather, battery, mediaService, countdown, stopwatch, pomodoro]) {
+      for (final d in [clock, weather, battery, mediaService, countdown, stopwatch, pomodoro, calendar]) {
         d.dispose();
       }
       chime.dispose();
@@ -248,6 +254,7 @@ void main() {
     expect(pageSlots(StandbyPage.values), [
       [StandbyPage.info, StandbyPage.clock],
       [StandbyPage.calendar],
+      [StandbyPage.tasks],
       [StandbyPage.weather],
       [StandbyPage.nowPlaying],
       [StandbyPage.links],
@@ -822,6 +829,67 @@ void main() {
     await tester.tap(find.text('Privacy'));
     await _settle(tester);
     expect(find.textContaining('Open-Meteo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets('tasks can be added, ticked off and cleared', (tester) async {
+    final (settings, teardown) = await _boot(
+      tester,
+      const Settings(setupDone: true, pages: [StandbyPage.tasks]),
+      sizes['landscape']!,
+    );
+    expect(find.text('Nothing to do'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Water the plants');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await _settle(tester);
+    expect(settings.value.tasks, const [TaskItem(title: 'Water the plants')]);
+    expect(find.text('1 to do · 0 done'), findsOneWidget);
+    await tester.tap(find.text('Water the plants'));
+    await _settle(tester);
+    expect(settings.value.tasks.single.done, isTrue);
+    await tester.tap(find.text('Clear done'));
+    await _settle(tester);
+    expect(settings.value.tasks, isEmpty);
+    expect(tester.takeException(), isNull);
+    await teardown();
+  });
+
+  testWidgets('a calendar link fills the agenda and its to-dos join the tasks', (tester) async {
+    final soon = DateTime.now().add(const Duration(hours: 2)).toUtc();
+    String stamp(DateTime d) =>
+        '${d.year}${'${d.month}'.padLeft(2, '0')}${'${d.day}'.padLeft(2, '0')}T'
+        '${'${d.hour}'.padLeft(2, '0')}${'${d.minute}'.padLeft(2, '0')}00Z';
+    final ics = [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'UID:1',
+      'SUMMARY:Dentist',
+      'DTSTART:${stamp(soon)}',
+      'DTEND:${stamp(soon.add(const Duration(hours: 1)))}',
+      'END:VEVENT',
+      'BEGIN:VTODO',
+      'SUMMARY:Send the invoice',
+      'END:VTODO',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    final client = MockClient((req) async => http.Response(ics, 200));
+    final (_, teardown) = await _boot(
+      tester,
+      const Settings(
+        setupDone: true,
+        pages: [StandbyPage.calendar, StandbyPage.tasks],
+        calendarFeeds: ['https://calendar.example.com/basic.ics'],
+      ),
+      sizes['landscape']!,
+      calendarClient: client,
+    );
+    expect(find.text('UP NEXT'), findsOneWidget);
+    expect(find.text('Dentist'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tasks'));
+    await _settle(tester);
+    expect(find.text('Send the invoice'), findsOneWidget);
+    expect(find.text('From your calendars'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await teardown();
   });

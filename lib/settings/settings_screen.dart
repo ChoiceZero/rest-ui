@@ -27,7 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// The sections the chip row under the title jumps to.
   final _keys = {
-    for (final name in ['Look', 'Motion', 'Pages', 'Clock', 'Display', 'Timers', 'Weather', 'Music', 'About'])
+    for (final name in ['Look', 'Motion', 'Pages', 'Clock', 'Display', 'Timers', 'Calendar', 'Weather', 'Music', 'About'])
       name: GlobalKey(),
   };
 
@@ -183,6 +183,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             title: 'Timer & Pomodoro',
                             icon: Icons.timer_outlined,
                             children: [TimerControls(controller: controller)],
+                          ),
+                          SettingsSection(
+                            key: _keys['Calendar'],
+                            title: 'Calendar & tasks',
+                            icon: Icons.event_rounded,
+                            children: [CalendarControls(controller: controller)],
                           ),
                           SettingsSection(key: _keys['Weather'], title: 'Weather', icon: Icons.wb_sunny_outlined, children: [
                             LocationTile(controller: controller),
