@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../settings/settings.dart';
+import 'expressive.dart';
 
 /// App-specific theme data, reachable through `Theme.of(context)` so every
 /// widget rebuilds when the visual style changes.
@@ -58,10 +59,22 @@ ThemeData buildTheme({required ColorScheme scheme, required UiStyle style, bool 
 
   final clockFont = glass
       ? GoogleFonts.interTight(fontWeight: FontWeight.w200, color: Colors.white)
-      : GoogleFonts.googleSansFlex(fontWeight: FontWeight.w500, color: colors.primary);
+      : displayFont(weight: 760, color: colors.primary);
+
+  // Material 3 Expressive: rounded, emphasized display and headline type.
+  TextStyle? emphasize(TextStyle? s, double weight) =>
+      glass ? s : s?.merge(displayFont(weight: weight)).copyWith(letterSpacing: 0);
+  final expressiveText = textTheme.copyWith(
+    displayLarge: emphasize(textTheme.displayLarge, 700),
+    displayMedium: emphasize(textTheme.displayMedium, 700),
+    displaySmall: emphasize(textTheme.displaySmall, 650),
+    headlineLarge: emphasize(textTheme.headlineLarge, 650),
+    headlineMedium: emphasize(textTheme.headlineMedium, 650),
+    headlineSmall: emphasize(textTheme.headlineSmall, 600),
+  );
 
   return base.copyWith(
-    textTheme: textTheme.apply(
+    textTheme: expressiveText.apply(
       bodyColor: colors.onSurface,
       displayColor: colors.onSurface,
     ),
@@ -95,6 +108,16 @@ ThemeData buildTheme({required ColorScheme scheme, required UiStyle style, bool 
             inactiveTrackColor: Colors.white.withValues(alpha: 0.15),
             thumbColor: Colors.white,
           )
-        : null,
+        // The 2024 Material 3 slider: thick track, gap, bar-shaped handle.
+        // ignore: deprecated_member_use
+        : const SliderThemeData(year2023: false),
+    // ignore: deprecated_member_use
+    progressIndicatorTheme: const ProgressIndicatorThemeData(year2023: false),
+    chipTheme: ChipThemeData(shape: const StadiumBorder(), side: BorderSide.none, backgroundColor: colors.surfaceContainerHigh),
+    cardTheme: CardThemeData(
+      color: colors.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+    ),
+    listTileTheme: ListTileThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
   );
 }

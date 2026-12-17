@@ -3,9 +3,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_scope.dart';
 import '../settings/settings.dart';
+import '../ui/expressive.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
-import '../widgets/common.dart';
 
 /// Shortcuts to favorite websites. Tap one to open it, long-press to edit it.
 class LinksPage extends StatelessWidget {
@@ -25,7 +25,7 @@ class LinksPage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CardLabel('Favorite links', color: RestTheme.of(context).glass ? Colors.white70 : scheme.primary),
+                Text('Favorite links', style: Theme.of(context).textTheme.displaySmall),
                 const SizedBox(height: 6),
                 Text(
                   links.isEmpty ? 'Add the sites you open most.' : 'Tap to open · long-press to edit',
@@ -40,6 +40,7 @@ class LinksPage extends StatelessWidget {
                     for (final (i, link) in links.indexed)
                       _LinkTile(
                         link: link,
+                        index: i,
                         onTap: () => launchUrl(Uri.parse(link.url), mode: LaunchMode.externalApplication),
                         onLongPress: () => showLinkEditor(context, index: i),
                       ),
@@ -55,12 +56,16 @@ class LinksPage extends StatelessWidget {
   }
 }
 
-const _tileSize = Size(200, 132);
+const _tileSize = Size(236, 196);
+
+/// Shapes and colours the link badges cycle through.
+const _badgeShapes = [WavyShape.cookie(), WavyShape.clover(), WavyShape.sunny(), StadiumBorder()];
 
 class _LinkTile extends StatelessWidget {
-  const _LinkTile({required this.link, required this.onTap, required this.onLongPress});
+  const _LinkTile({required this.link, required this.index, required this.onTap, required this.onLongPress});
 
   final FavoriteLink link;
+  final int index;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
@@ -77,18 +82,27 @@ class _LinkTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: glass ? Colors.white24 : scheme.primaryContainer,
-            foregroundColor: glass ? Colors.white : scheme.onPrimaryContainer,
-            child: Text(initial, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ShapeBadge(
+            shape: _badgeShapes[index % _badgeShapes.length],
+            size: 72,
+            color: glass ? Colors.white24 : [scheme.primaryContainer, scheme.tertiaryContainer, scheme.secondaryContainer][index % 3],
+            child: Text(
+              initial,
+              style: displayFont(
+                weight: 800,
+                size: 32,
+                color: glass
+                    ? Colors.white
+                    : [scheme.onPrimaryContainer, scheme.onTertiaryContainer, scheme.onSecondaryContainer][index % 3],
+              ),
+            ),
           ),
           const Spacer(),
           Text(
             link.name.trim().isEmpty ? host : link.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: scheme.onSurface),
+            style: displayFont(weight: 700, size: 22, color: scheme.onSurface),
           ),
           Text(
             host,
@@ -117,7 +131,7 @@ class _AddTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.add_rounded, size: 32, color: color),
+            Icon(Icons.add_rounded, size: 44, color: color),
             const SizedBox(height: 6),
             Text(
               'Add link',
@@ -143,7 +157,7 @@ class _Tile extends StatelessWidget {
     return SizedBox.fromSize(
       size: _tileSize,
       child: RestPanel(
-        radius: 24,
+        radius: 36,
         padding: EdgeInsets.zero,
         child: Material(
           type: MaterialType.transparency,
@@ -152,7 +166,7 @@ class _Tile extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               onLongPress: onLongPress,
-              child: Padding(padding: const EdgeInsets.all(18), child: child),
+              child: Padding(padding: const EdgeInsets.all(22), child: child),
             ),
           ),
         ),

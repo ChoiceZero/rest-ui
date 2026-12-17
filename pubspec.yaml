@@ -74,6 +74,12 @@ flutter:
   assets:
     - assets/sounds/
     - assets/scenery/
+    - assets/fonts/OFL.txt
+  fonts:
+    # Variable Google Sans Flex (wght, wdth, ROND), Latin only, for display type.
+    - family: GoogleSansFlexDisplay
+      fonts:
+        - asset: assets/fonts/GoogleSansFlexDisplay.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

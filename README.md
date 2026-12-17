@@ -21,21 +21,24 @@ web and desktop. It's built with Flutter, so all of them come from one codebase.
 
 | Material | Liquid glass |
 |---|---|
-| ![Now playing page, Material style](docs/screenshots/now-playing-material.png) | ![Calendar page, Liquid glass style](docs/screenshots/calendar-glass.png) |
-| ![Info page with the mini player, Material style](docs/screenshots/info.png) | ![Full-screen analog clock, Liquid glass style](docs/screenshots/clock-glass.png) |
+| ![Info page: clock, weather and music cards side by side, Material style](docs/screenshots/info.png) | ![Calendar page, Liquid glass style](docs/screenshots/calendar-glass.png) |
+| ![Now playing page with the wavy seek bar, Material style](docs/screenshots/now-playing-material.png) | ![Weather page with the next hours as pills, Liquid glass style](docs/screenshots/weather-glass.png) |
+
+The Material style follows Material 3 Expressive: rounded, heavy Google Sans
+Flex for the big type, scalloped and clover shapes, and wavy progress.
 
 ## Features
 
 | | Android | Windows & Linux | macOS | Web |
 |---|---|---|---|---|
-| Clock (six faces) | ✓ | ✓ | ✓ | ✓ |
+| Clock (ten faces) | ✓ | ✓ | ✓ | ✓ |
 | Weather (Open-Meteo, no API key) | ✓ | ✓ | ✓ | ✓ |
 | Control what the device is playing | ✓* | ✓ | — | — |
 | Play and control music files from the device | — | — | ✓ | — |
 | Calendar | ✓ | ✓ | ✓ | ✓ |
 | Favorite links | ✓ | ✓ | ✓ | ✓ |
 | Battery | ✓ | — | — | — |
-| Timer, stopwatch, Pomodoro | ✓ | ✓ | ✓ | ✓ |
+| Timer, stopwatch, Pomodoro, breathing | ✓ | ✓ | ✓ | ✓ |
 | Landscape photos | ✓ | ✓ | ✓ | ✓ |
 | Link to this repo | — | — | — | ✓ |
 
@@ -60,21 +63,28 @@ scanning first.
 Swipe horizontally between pages, and swipe vertically inside a stack.
 Tap anywhere to show the settings button.
 
-- **Clock**: one full-screen clock in six faces. Swipe up and down between
+- **Clock**: one full-screen clock in ten faces. Swipe up and down between
   them, or use the arrows beside the dots on the right; the last one stays.
   You can also pick one in Settings → Clock.
-  - **Digital** and **Analog**.
+  - **Digital**: two-tone rounded digits with the date in a pill.
   - **Bold**: heavy, narrow digits in the accent colour, with the day, the
     weather and when a running timer will ring beside them.
   - **Layered**: huge rounded digits that overlap each other.
+  - **Flip**: hours and minutes on split-flap cards that flip over.
+  - **Blocks**: each digit on its own tall tile, in four colours.
+  - **Dots**: the time on an LED dot matrix.
+  - **Words**: the time written out, like "It's quarter past nine".
+  - **Colour block**: the whole screen in the accent colour, with huge digits.
   - **Code rain**: falling glyphs with the time outlined in a corner.
   - **Gauge**: the battery in big thin type over a bar, with the time below.
     Away from Android it shows how much of the day has gone.
-- **Info**: the simple text-only view with weather, battery and a mini
-  player (the web build opens here first, without the player).
-- **Calendar**: today in big type next to the month, with the week number.
+- **Info**: StandBy-style cards side by side: a big clock with the date
+  and battery, the weather, and what's playing (or today's date when
+  nothing is). Stacked in portrait. The web build opens here first.
+- **Calendar**: today in a big scalloped badge next to the month, with the
+  week number.
 - **Weather**: the temperature and sky now in big type, today's high, low
-  and feels-like, and the next six hours.
+  and feels-like, and the next six hours as tall pills.
 - **Now playing**: big artwork, title, a seek bar and play/pause/skip for
   whatever is playing on the device, in any app:
   - **Android**: through notification access in the `android-media-access`
@@ -85,8 +95,9 @@ Tap anywhere to show the settings button.
   - Not on the web.
 - **Links**: tiles for your favorite websites. Tap one to open it, tap
   **Add link** to add one, and long-press a tile to rename or remove it.
-- **Timers**: **Pomodoro** (configurable focus/break lengths), **Timer** and
-  **Stopwatch** (with laps) share one page of the bar. Swipe up and down
+- **Timers**: **Pomodoro** (configurable focus/break lengths), **Timer**,
+  **Stopwatch** (with laps) and **Breathe** (box breathing, four seconds in,
+  hold, out, hold, following a shape) share one page of the bar. Swipe up and down
   between them, or use the arrows above and below the dots on the right.
   They keep running while you're on other pages: a pill at the top shows
   what's active, and the timer comes forward when it rings.

@@ -251,7 +251,7 @@ void main() {
       [StandbyPage.weather],
       [StandbyPage.nowPlaying],
       [StandbyPage.links],
-      [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatch],
+      [StandbyPage.pomodoro, StandbyPage.timer, StandbyPage.stopwatch, StandbyPage.breathe],
       [StandbyPage.scenery],
     ]);
     expect(pageSlots(const [StandbyPage.stopwatch, StandbyPage.scenery]), [
