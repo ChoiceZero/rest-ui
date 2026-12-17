@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../app_scope.dart';
-import '../ui/surfaces.dart';
 import '../widgets/clock_faces.dart';
 import 'about_section.dart';
 import 'controls.dart';
@@ -63,7 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final controller = AppScope.of(context).settings;
     return Scaffold(
       backgroundColor: Colors.black,
-      body: RestBackground(
+      body: SettingsBackdrop(
         child: ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
@@ -71,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return CustomScrollView(controller: _scroll, slivers: [
               SliverAppBar.large(
                 title: const Text('Settings'),
-                backgroundColor: Colors.black.withValues(alpha: 0.9),
+                backgroundColor: settingsBarColor(context),
                 surfaceTintColor: Colors.transparent,
                 bottom: PreferredSize(
                   preferredSize: const Size.fromHeight(_jumpBarHeight),
@@ -124,7 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           SettingsSection(key: _keys['Pages'], title: 'Pages', icon: Icons.view_carousel_outlined, children: [PagesControls(controller: controller)]),
                           SettingsSection(key: _keys['Clock'], title: 'Clock', icon: Icons.schedule_rounded, children: [
                             ListTile(
-                              leading: const Icon(Icons.schedule_rounded),
+                              leading: const TileIcon(Icons.schedule_rounded),
                               title: const Text('Clock face'),
                               subtitle: const Text('Or swipe up and down on the clock page'),
                             ),
@@ -142,13 +141,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ]),
                             ),
                             SwitchListTile(
-                              secondary: const Icon(Icons.access_time_rounded),
+                              secondary: const TileIcon(Icons.access_time_rounded),
                               title: const Text('24-hour time'),
                               value: s.use24h,
                               onChanged: (v) => controller.update((s) => s.copyWith(use24h: v)),
                             ),
                             SwitchListTile(
-                              secondary: const Icon(Icons.timer_outlined),
+                              secondary: const TileIcon(Icons.timer_outlined),
                               title: const Text('Show seconds'),
                               value: s.showSeconds,
                               onChanged: (v) => controller.update((s) => s.copyWith(showSeconds: v)),
@@ -156,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ]),
                           SettingsSection(key: _keys['Display'], title: 'Display', icon: Icons.brightness_6_outlined, children: [
                             ListTile(
-                              leading: const Icon(Icons.brightness_medium_rounded),
+                              leading: const TileIcon(Icons.brightness_medium_rounded),
                               title: const Text('Brightness'),
                               subtitle: Slider(
                                 value: s.dim,
@@ -168,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             SwitchListTile(
-                              secondary: const Icon(Icons.lightbulb_outline_rounded),
+                              secondary: const TileIcon(Icons.lightbulb_outline_rounded),
                               title: const Text('Keep screen on'),
                               value: s.keepScreenOn,
                               onChanged: (v) => controller.update((s) => s.copyWith(keepScreenOn: v)),

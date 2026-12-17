@@ -40,7 +40,7 @@ class AboutSection extends StatelessWidget {
         ),
       ),
       ListTile(
-        leading: const Icon(Icons.restart_alt_rounded),
+        leading: const TileIcon(Icons.restart_alt_rounded),
         title: const Text('Run setup again'),
         onTap: onRunSetup,
       ),
@@ -59,7 +59,7 @@ class AboutScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final ink = glass ? Colors.white : scheme.onSurface;
     Widget link(IconData icon, String title, String url, {String? subtitle}) => ListTile(
-          leading: Icon(icon),
+          leading: TileIcon(icon),
           title: Text(title),
           subtitle: Text(subtitle ?? url.replaceFirst('https://', '')),
           trailing: const Icon(Icons.open_in_new_rounded, size: 20),
@@ -68,13 +68,13 @@ class AboutScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: RestBackground(
+      body: SettingsBackdrop(
         child: FutureBuilder(
           future: _version(),
           builder: (context, version) => CustomScrollView(slivers: [
             SliverAppBar.large(
               title: const Text('About'),
-              backgroundColor: Colors.black.withValues(alpha: 0.9),
+              backgroundColor: settingsBarColor(context),
               surfaceTintColor: Colors.transparent,
             ),
             SliverSafeArea(
@@ -149,7 +149,7 @@ class AboutScreen extends StatelessWidget {
                         ]),
                         SettingsSection(title: 'Legal', icon: Icons.gavel_rounded, children: [
                           ListTile(
-                            leading: const Icon(Icons.privacy_tip_outlined),
+                            leading: const TileIcon(Icons.privacy_tip_outlined),
                             title: const Text('Privacy'),
                             subtitle: const Text('No account, ads or tracking'),
                             onTap: () => _showPrivacy(context),
@@ -157,7 +157,7 @@ class AboutScreen extends StatelessWidget {
                           link(Icons.photo_outlined, 'Photo credits', photoCreditsUrl,
                               subtitle: 'Scenery photos, CC0 from Wikimedia Commons'),
                           ListTile(
-                            leading: const Icon(Icons.description_outlined),
+                            leading: const TileIcon(Icons.description_outlined),
                             title: const Text('Open-source licenses'),
                             onTap: () => showLicensePage(
                               context: context,
