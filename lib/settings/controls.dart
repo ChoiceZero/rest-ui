@@ -543,8 +543,8 @@ class MusicAccessTile extends StatelessWidget {
       return const ListTile(
         leading: Icon(Icons.music_note_rounded),
         title: Text('Now playing'),
-        subtitle: Text('Plays, pauses and skips whatever app is playing. '
-            'Titles and artwork need the media-access APK.'),
+        subtitle: Text('Plays, pauses and skips whatever app is playing. Titles come from players '
+            'that broadcast them (in Spotify, turn on Device broadcast status); artwork is found online.'),
       );
     }
     return ListenableBuilder(
