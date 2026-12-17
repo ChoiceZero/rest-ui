@@ -35,7 +35,15 @@ Future<Object?> _json(http.Client c, Uri uri) async {
 /// Whether a search hit is by [artist], so a cover or tribute album that
 /// only mentions the name doesn't win.
 bool _by(Object? name, String artist) =>
-    name is String && name.toLowerCase().contains(artist.toLowerCase().split(RegExp(r'[,&]| feat')).first.trim());
+    name is String && _names(name).contains(_names(artist).firstOrNull);
+
+/// The artists credited in "A, B & C feat. D", lowercased.
+List<String> _names(String credit) => credit
+    .toLowerCase()
+    .split(RegExp(r',|&| feat\.? | ft\. | x | and '))
+    .map((s) => s.trim())
+    .where((s) => s.isNotEmpty)
+    .toList();
 
 Future<String?> _itunes(http.Client c, String artist, String album, String title) async {
   final byAlbum = album.isNotEmpty;
