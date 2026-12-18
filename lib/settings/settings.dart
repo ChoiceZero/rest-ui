@@ -157,6 +157,7 @@ class Settings {
     this.links = const [],
     this.calendarFeeds = const [],
     this.tasks = const [],
+    this.calendarProxy,
   });
 
   /// Onboarding has been completed at least once.
@@ -225,6 +226,10 @@ class Settings {
   /// To-dos on the tasks page, in the order they were added.
   final List<TaskItem> tasks;
 
+  /// The web version's calendar proxy, which fetches calendar links the
+  /// browser may not read itself; `null` for none.
+  final String? calendarProxy;
+
   Settings copyWith({
     bool? setupDone,
     UiStyle? uiStyle,
@@ -257,6 +262,7 @@ class Settings {
     List<FavoriteLink>? links,
     List<String>? calendarFeeds,
     List<TaskItem>? tasks,
+    String? Function()? calendarProxy,
   }) {
     return Settings(
       setupDone: setupDone ?? this.setupDone,
@@ -290,6 +296,7 @@ class Settings {
       links: links == null ? this.links : List.unmodifiable(links),
       calendarFeeds: calendarFeeds == null ? this.calendarFeeds : List.unmodifiable(calendarFeeds),
       tasks: tasks == null ? this.tasks : List.unmodifiable(tasks),
+      calendarProxy: calendarProxy != null ? calendarProxy() : this.calendarProxy,
     );
   }
 
@@ -327,6 +334,7 @@ class Settings {
         'links': [for (final l in links) l.toJson()],
         'calendarFeeds': calendarFeeds,
         'tasks': [for (final t in tasks) t.toJson()],
+        'calendarProxy': calendarProxy,
       };
 
   factory Settings.fromJson(Map<String, Object?> j) {
@@ -393,6 +401,7 @@ class Settings {
         if (j['tasks'] is List)
           for (final t in j['tasks'] as List) ?TaskItem.fromJson(t),
       ]),
+      calendarProxy: j['calendarProxy'] is String ? normalizeUrl(j['calendarProxy'] as String) : null,
     );
   }
 

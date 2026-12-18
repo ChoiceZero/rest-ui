@@ -1,0 +1,7 @@
+name = "rest-ui-calendar-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Uncomment to accept requests from your Rest UI site only.
+# [vars]
+# ALLOWED_ORIGIN = "https://choicezero.github.io"

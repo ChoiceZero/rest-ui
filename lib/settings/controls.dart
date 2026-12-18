@@ -503,6 +503,15 @@ class CalendarControls extends StatelessWidget {
             subtitle: const Text('Paste its iCal (.ics) link: Google, Outlook, iCloud and others share one'),
             onTap: () => showDialog<void>(context: context, builder: (_) => _FeedEditor(controller: controller)),
           ),
+          if (calendar.web)
+            ListTile(
+              leading: const TileIcon(Icons.swap_horiz_rounded),
+              title: const Text('Calendar proxy'),
+              subtitle: Text(controller.value.calendarProxy == null
+                  ? 'Browsers can’t read most calendar links. A proxy you host fetches them'
+                  : Uri.parse(controller.value.calendarProxy!).host),
+              onTap: () => showDialog<void>(context: context, builder: (_) => _ProxyEditor(controller: controller)),
+            ),
           if (feeds.isNotEmpty)
             ListTile(
               leading: const TileIcon(Icons.sync_rounded),
@@ -568,6 +577,68 @@ class _FeedEditorState extends State<_FeedEditor> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton(onPressed: _save, child: const Text('Add')),
+        ],
+      );
+}
+
+class _ProxyEditor extends StatefulWidget {
+  const _ProxyEditor({required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  State<_ProxyEditor> createState() => _ProxyEditorState();
+}
+
+class _ProxyEditorState extends State<_ProxyEditor> {
+  late final _url = TextEditingController(text: widget.controller.value.calendarProxy ?? '');
+  String? _error;
+
+  void _save() {
+    final text = _url.text.trim();
+    final url = text.isEmpty ? null : normalizeUrl(text);
+    if (text.isNotEmpty && url == null) {
+      setState(() => _error = 'Enter the proxy’s web address');
+      return;
+    }
+    widget.controller.update((s) => s.copyWith(calendarProxy: () => url));
+    Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Calendar proxy'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text(
+              'Your calendar links pass through this proxy, so use one you run yourself. '
+              'The repo’s tool/calendar-proxy folder has one to put on Cloudflare Workers for free. '
+              'Leave it empty for none.',
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _url,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: 'Proxy address',
+                hintText: 'https://calendar-proxy.you.workers.dev',
+                errorText: _error,
+              ),
+              onSubmitted: (_) => _save(),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: _save, child: const Text('Save')),
         ],
       );
 }

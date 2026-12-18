@@ -197,7 +197,8 @@ void _showPrivacy(BuildContext context) {
             'With your location, BigDataCloud turns it into a town name.\n\n'
             '• Album covers: when a player shares no cover, the song’s title and artist go to the '
             'iTunes Search API and Deezer to find one.\n\n'
-            '• Calendars: the app downloads the calendar links you add straight from their provider. '
+            '• Calendars: the app downloads the calendar links you add straight from their provider, '
+            'or on the web through the calendar proxy you set. '
             'Your tasks stay on this device.\n\n'
             'Links and buttons open in your browser, under that site’s own terms.',
           ),
